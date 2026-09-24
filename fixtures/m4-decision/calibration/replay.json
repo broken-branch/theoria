@@ -1,0 +1,169 @@
+[
+  {
+    "output": {
+      "questions": [],
+      "tree": [
+        "What evidence would answer the brief?"
+      ],
+      "tier": "quick",
+      "criteria": [
+        {
+          "name": "Cost",
+          "weight": 0.6
+        },
+        {
+          "name": "Effort",
+          "weight": 0.4
+        }
+      ]
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "northStar": "Answer the calibration brief from verified evidence.",
+      "subQuestions": [
+        {
+          "question": "What evidence would answer the brief?",
+          "sufficiency": "One primary source."
+        }
+      ]
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "assignments": [
+        {
+          "focus": "Find a primary source.",
+          "sub_questions": [
+            1
+          ]
+        }
+      ],
+      "contradicted": []
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "claims": []
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "frame": {
+        "decision": "Whether to act on the calibration brief.",
+        "reversibility": "Fully reversible.",
+        "constraints": []
+      },
+      "options": [
+        {
+          "name": "Act",
+          "summary": "Take the action the brief proposes.",
+          "scores": [
+            {
+              "criterion": "Cost",
+              "score": 0.5,
+              "claims": []
+            },
+            {
+              "criterion": "Effort",
+              "score": 0.5,
+              "claims": []
+            }
+          ]
+        },
+        {
+          "name": "Do nothing",
+          "summary": "Leave things as they are.",
+          "scores": [
+            {
+              "criterion": "Cost",
+              "score": 0.5,
+              "claims": []
+            },
+            {
+              "criterion": "Effort",
+              "score": 0.5,
+              "claims": []
+            }
+          ]
+        }
+      ],
+      "recommendation": "Do nothing",
+      "confidence": 0.2,
+      "rationale": "The offline replay returned no evidence. Neither option can be scored on it. Doing nothing is the only defensible pick.",
+      "what_would_change": [
+        "Any verified evidence about the brief."
+      ],
+      "risks": [],
+      "open_questions": [
+        "What evidence would answer the brief?"
+      ]
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "objections": [
+        {
+          "target": {
+            "option": "Do nothing"
+          },
+          "objection": "The recommendation rests on no verified evidence.",
+          "evidence_to_settle": "Any verified evidence about the brief."
+        }
+      ]
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "answers": [
+        {
+          "answer": "Conceded: the offline replay contains no evidence.",
+          "claims": []
+        }
+      ],
+      "recommendation": "Do nothing"
+    },
+    "usage": {
+      "inputTokens": 10,
+      "outputTokens": 5,
+      "costUsdEstimate": 0.0001
+    },
+    "elapsedMs": 10
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "name": "@theoria/gui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/serve.ts"
+  },
+  "dependencies": {
+    "@theoria/core": "workspace:*",
+    "@theoria/engine": "workspace:*",
+    "@theoria/providers": "workspace:*",
+    "zod": "^4.6.5",
+    "marked": "^18.0.13",
+    "playwright": "^1.63.0"
+  }
+}

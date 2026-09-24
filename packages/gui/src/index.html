@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Theoria</title>
+    <script>
+      // Runs before the stylesheet loads so the first paint is already in the kept theme.
+      (function () {
+        let theme;
+        try { theme = localStorage.getItem("theme"); } catch { /* the page renders without storage */ }
+        if (theme !== "light" && theme !== "dark") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <header>
+      <span class="brand"><svg class="mark" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3 29 26H3L16 3Z" stroke="currentColor" stroke-width="1.6"/><circle cx="16" cy="18" r="5" stroke="currentColor" stroke-width="1.6"/><path d="M16 0v7M1 28h30" stroke="currentColor"/></svg>theoria</span>
+      <nav id="flow" aria-label="Progress"><span data-screen="new-screen">New run</span><span data-screen="clarify-screen">Clarify</span><span data-screen="plan-screen">Plan</span><span data-screen="events-screen">Running</span><span data-screen="review-screen">Review</span><span data-screen="export-screen">Export</span></nav>
+      <span class="local">Local workspace</span>
+      <button type="button" id="settings-open" class="secondary">Settings</button>
+      <button type="button" id="theme-toggle" class="secondary">Dark</button>
+    </header>
+    <main>
+      <section id="settings-screen" class="card settings" hidden>
+        <p class="step">Settings</p>
+        <h2>Choose your AI</h2>
+        <p class="subtitle">Choose a vendor and model for every role. Changes apply to the next run.</p>
+        <form id="settings-form">
+          <div id="default-picker"></div>
+          <details id="role-settings"><summary>Per role settings</summary><p class="hint">Override the default for a specific role.</p><div id="role-pickers"></div></details>
+          <div id="search-settings" hidden><h3>Web search for research</h3><p class="hint">This vendor needs a search service for cited research.</p><label for="search-provider">Search service</label><select id="search-provider"><option value="searxng">SearXNG</option><option value="brave">Brave</option></select><label id="search-url-row" for="search-url">SearXNG URL <input id="search-url" type="url" placeholder="http://127.0.0.1:8080"></label><label id="search-key-row" for="search-key" hidden>Brave key environment variable <input id="search-key" type="text" autocomplete="off" spellcheck="false" placeholder="BRAVE_API_KEY"></label><button type="button" id="search-check" class="secondary">Check reachability</button><span id="search-status" role="status"></span></div>
+          <div class="actions"><button type="button" id="settings-back" class="secondary">Back</button><button type="submit">Save settings</button></div>
+          <p id="settings-status" role="status"></p>
+        </form>
+      </section>
+      <section id="new-screen" class="intake">
+        <ul id="interrupted" class="interrupted" aria-label="Interrupted runs" hidden></ul>
+        <div class="intro">
+          <p class="step">1 / 3 · New run</p>
+          <h2>What should Theoria investigate?</h2>
+          <p class="subtitle">Start with what you want to understand. We'll work out the questions worth asking.</p>
+          <ol class="steps">
+            <li><b>Set the direction</b><small>Your brief, your audience, your stakes.</small></li>
+            <li><b>Make a plan together</b><small>Up to four questions. You approve the budget.</small></li>
+            <li><b>Come back to clarity</b><small>A cited report, ready for your review.</small></li>
+          </ol>
+        </div>
+        <form id="new-form" class="card">
+          <label for="brief">Brief</label>
+          <textarea id="brief" name="brief" rows="5" placeholder="Paste a brief, or a URL to one: the question, constraints, and what a useful answer must cover." required></textarea>
+          <div class="file-row"><label for="brief-file">or choose a text file</label><input id="brief-file" type="file" accept="text/*,.md"></div>
+          <fieldset><legend>Mode</legend><label><input type="radio" name="mode" value="decision"> Decision</label><label><input type="radio" name="mode" value="research" checked> Research</label></fieldset>
+          <label id="stakes-row" hidden><input type="checkbox" name="stakes" value="high"> High stakes — ask me before a low-confidence recommendation</label>
+          <fieldset><legend>Audience</legend><label><input type="radio" name="audience" value="human" checked> Human</label><label><input type="radio" name="audience" value="ai"> AI</label><label><input type="radio" name="audience" value="both"> Both</label></fieldset>
+          <div class="form-bottom"><p id="intake-hint" class="hint">Next, a few clarifying questions. You'll confirm a plan before research begins.</p><p id="intake-working" class="hint" hidden>Reading your brief and working out the questions worth asking — usually under a minute.</p><button type="submit">Continue</button></div>
+        </form>
+      </section>
+
+      <section id="clarify-screen" class="card" hidden>
+        <p class="step">2 / 3 · Clarify</p>
+        <h2>A few details before planning</h2>
+        <form id="clarify-form"><div id="questions"></div><div id="criteria" hidden></div><div class="actions"><button type="button" id="defaults" class="secondary">Use defaults</button><button type="submit">Review plan</button></div></form>
+      </section>
+
+      <section id="plan-screen" class="card" hidden>
+        <p class="step">3 / 3 · Plan</p>
+        <h2>Confirm the research plan</h2>
+        <form id="plan-form"><div id="tree"></div><button type="button" id="add-question" class="text-button">+ Add sub-question</button><fieldset id="tiers"><legend>Budget tier</legend></fieldset><button type="submit">Run</button></form>
+      </section>
+
+      <section id="events-screen" class="card" hidden>
+        <p class="step">4 · Running</p><h2 id="run-stage">Starting research</h2>
+        <p id="run-now" aria-live="polite"></p>
+        <div id="spend"><div class="spend-label"><span id="tokens">0 / 0 tokens</span><span id="cost">$0.000 · 0s</span></div><progress id="spend-bar" value="0" max="1"></progress></div>
+        <div class="run-summary"><strong id="claims">0 claims</strong><span id="novelty">No rounds completed</span></div>
+        <ol id="question-progress"></ol>
+        <div id="run-actions" class="actions"><button type="button" id="pause" class="secondary">Pause</button><button type="button" id="stop" class="stop">Stop and write up what we have</button></div>
+        <details><summary>Event log</summary><pre id="events" aria-live="polite"></pre></details>
+      </section>
+
+      <section id="review-screen" class="review" hidden>
+        <div class="review-head"><p class="step">6 · Review</p><span class="hint">Review before sharing</span><button type="button" id="open-export">Export</button></div>
+        <aside class="outline">
+          <nav aria-label="Report sections"><h3>In this report</h3><ol id="report-sections"></ol></nav>
+          <dl id="review-run"></dl>
+        </aside>
+        <article class="report-card"><h2 id="review-title"></h2><div id="report-body"></div></article>
+        <aside class="evidence">
+          <div><h3>Claims</h3><ul id="review-claims"></ul></div>
+          <div><h3>Sources</h3><ul id="review-sources"></ul></div>
+          <div><h3>Open questions</h3><ul id="review-open"></ul></div>
+        </aside>
+      </section>
+
+      <section id="export-screen" class="card" hidden>
+        <p class="step">7 · Export</p>
+        <h2>Export this research</h2>
+        <form id="export-form">
+          <fieldset><legend>Audience</legend><label><input type="radio" name="export-audience" value="human"> Human</label><label><input type="radio" name="export-audience" value="ai"> AI</label><label><input type="radio" name="export-audience" value="both"> Both</label></fieldset>
+          <fieldset><legend>Delivery</legend><label><input type="radio" name="delivery" value="copy"> Copy</label><label><input type="radio" name="delivery" value="save" checked> Save to file</label></fieldset>
+          <label id="path-label" for="export-path">Path</label><input id="export-path" name="path" type="text" value="~/Documents/theoria/report">
+          <fieldset id="export-formats"><legend>Format</legend></fieldset>
+          <div class="actions"><button type="button" id="back-to-review" class="secondary">Back</button><button type="submit">Export</button></div>
+          <p id="export-result" role="status"></p>
+        </form>
+      </section>
+
+      <dialog id="decision-card">
+        <form method="dialog">
+          <p class="step">5 · Decision needed</p>
+          <h2 id="decision-question"></h2>
+          <div id="decision-options"></div>
+          <p id="decision-strength"></p>
+          <p id="decision-why-row"><strong>Why:</strong> <span id="decision-why"></span></p>
+        </form>
+      </dialog>
+      <p id="error" role="alert"></p>
+    </main>
+    <script type="module" src="/theme.js"></script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

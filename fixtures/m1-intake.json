@@ -1,0 +1,23 @@
+[
+  {
+    "output": {
+      "questions": [
+        {
+          "question": "How many packages will the monorepo hold in its first year?",
+          "choices": ["one", "two to five", "six or more"],
+          "default": "two to five"
+        },
+        { "question": "Does any package need native (compiled) dependencies?", "choices": ["no", "yes"], "default": "no" }
+      ],
+      "tree": [
+        "What does pnpm's strict node_modules layout prevent that npm and yarn allow?",
+        "How does the workspace protocol link sibling packages without publishing?",
+        "What changed in pnpm 10 for build scripts and native dependencies?",
+        "Which common tools assume a hoisted node_modules and break under pnpm?"
+      ],
+      "tier": "quick"
+    },
+    "usage": { "inputTokens": 640, "outputTokens": 210, "costUsdEstimate": 0.0078 },
+    "elapsedMs": 5200
+  }
+]

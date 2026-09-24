@@ -1,0 +1,14 @@
+[
+  {
+    "output": {
+      "claims": [
+        { "text": "pnpm's strict node_modules layout stops a package importing a dependency it does not declare.", "url": "http://127.0.0.1:9/pnpm.io/motivation", "quote": "a package can only access the dependencies it declares in its package.json", "confidence": 0.9, "sub_question": 1, "load_bearing": true, "primary": true },
+        { "text": "pnpm's strict node_modules layout stops a package importing a dependency it does not declare.", "url": "http://127.0.0.1:9/blog.example.dev/phantom-dependencies", "quote": "with pnpm the phantom dependency simply fails to resolve", "confidence": 0.8, "sub_question": 1, "load_bearing": true, "primary": false },
+        { "text": "The workspace protocol workspace:* links a sibling package from the workspace without publishing it.", "url": "http://127.0.0.1:9/pnpm.io/workspaces", "quote": "workspace:* will link the package from the workspace", "confidence": 0.95, "sub_question": 2, "load_bearing": true, "primary": true }
+      ]
+    },
+    "usage": { "inputTokens": 9800, "outputTokens": 620, "costUsdEstimate": 0.0832 },
+    "elapsedMs": 191000,
+    "toolCalls": { "WebSearch": 15, "WebFetch": 11 }
+  }
+]

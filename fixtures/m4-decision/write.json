@@ -1,0 +1,92 @@
+[
+  {
+    "output": {
+      "frame": {
+        "decision": "Whether a small TypeScript team moves its monorepo to pnpm workspaces now.",
+        "reversibility": "Moderate: the lockfile and node_modules layout change, but the package manifests do not, so moving back costs a day.",
+        "constraints": [
+          "Two to five packages in the first year",
+          "No native (compiled) dependencies"
+        ]
+      },
+      "options": [
+        {
+          "name": "Adopt pnpm workspaces",
+          "summary": "Move the monorepo to pnpm with workspace:* links between sibling packages.",
+          "scores": [
+            {
+              "criterion": "Dependency safety",
+              "score": 0.9,
+              "claims": [
+                "c1",
+                "c2"
+              ]
+            },
+            {
+              "criterion": "Onboarding time",
+              "score": 0.6,
+              "claims": [
+                "c3"
+              ]
+            },
+            {
+              "criterion": "Tooling compatibility",
+              "score": 0.4,
+              "claims": []
+            }
+          ]
+        },
+        {
+          "name": "Do nothing",
+          "summary": "Stay on the current package manager and its hoisted node_modules.",
+          "scores": [
+            {
+              "criterion": "Dependency safety",
+              "score": 0.3,
+              "claims": [
+                "c1"
+              ]
+            },
+            {
+              "criterion": "Onboarding time",
+              "score": 0.9,
+              "claims": []
+            },
+            {
+              "criterion": "Tooling compatibility",
+              "score": 0.9,
+              "claims": []
+            }
+          ]
+        }
+      ],
+      "recommendation": "Adopt pnpm workspaces",
+      "confidence": 0.62,
+      "rationale": "pnpm's strict layout stops a package importing a dependency it never declared, which is the failure the team cannot see coming. The workspace protocol links sibling packages without publishing, so onboarding stays a single install. Tooling compatibility is unproven because no claim about hoist-dependent tools was verified.",
+      "what_would_change": [
+        "A verified report that a tool the team relies on breaks under pnpm's strict layout with no shamefully-hoist workaround.",
+        "A native dependency entering the monorepo, which pnpm 10 refuses to build until it is allow-listed."
+      ],
+      "assumptions": [
+        "The team can trial the migration on a branch before committing.",
+        "The current package manager uses a hoisted node_modules layout."
+      ],
+      "risks": [
+        {
+          "risk": "A hoist-dependent tool fails after the move.",
+          "mitigation": "Trial the move on a branch and keep shamefully-hoist as the documented fallback."
+        }
+      ],
+      "open_questions": [
+        "What changed in pnpm 10 for build scripts and native dependencies?",
+        "Which common tools assume a hoisted node_modules and break under pnpm?"
+      ]
+    },
+    "usage": {
+      "inputTokens": 3400,
+      "outputTokens": 900,
+      "costUsdEstimate": 0.0392
+    },
+    "elapsedMs": 24000
+  }
+]

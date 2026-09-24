@@ -1,0 +1,17 @@
+{
+  "name": "theoria",
+  "version": "2.3.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "theoria": "./src/main.ts"
+  },
+  "dependencies": {
+    "@theoria/core": "workspace:*",
+    "@theoria/engine": "workspace:*",
+    "@theoria/gui": "workspace:*",
+    "@theoria/providers": "workspace:*",
+    "playwright": "^1.63.0",
+    "zod": "^4.6.5"
+  }
+}

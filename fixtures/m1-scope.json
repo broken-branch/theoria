@@ -1,0 +1,27 @@
+[
+  {
+    "output": {
+      "northStar": "Establish whether a two-to-five package TypeScript team gains more from pnpm workspaces than it pays in tooling friction.",
+      "subQuestions": [
+        {
+          "question": "What does pnpm's strict node_modules layout prevent that npm and yarn allow?",
+          "sufficiency": "The pnpm motivation page plus one independent write-up naming phantom dependencies as the failure it prevents."
+        },
+        {
+          "question": "How does the workspace protocol link sibling packages without publishing?",
+          "sufficiency": "The pnpm workspaces reference showing workspace:* resolution, confirmed by one project using it."
+        },
+        {
+          "question": "What changed in pnpm 10 for build scripts and native dependencies?",
+          "sufficiency": "The pnpm 10 release note or settings page on onlyBuiltDependencies, plus one report of the friction in practice."
+        },
+        {
+          "question": "Which common tools assume a hoisted node_modules and break under pnpm?",
+          "sufficiency": "Two independent sources naming specific tools and the shamefully-hoist workaround."
+        }
+      ]
+    },
+    "usage": { "inputTokens": 910, "outputTokens": 260, "costUsdEstimate": 0.0104 },
+    "elapsedMs": 4800
+  }
+]

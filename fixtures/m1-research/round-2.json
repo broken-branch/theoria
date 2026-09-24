@@ -1,0 +1,30 @@
+[
+  {
+    "output": {
+      "assignments": [
+        { "focus": "Corroborate the allow-list friction with a second independent report, or find pnpm's own statement of it.", "sub_questions": [3] },
+        { "focus": "Search for specific tools reported broken under pnpm and the shamefully-hoist setting that works around it.", "sub_questions": [4] }
+      ],
+      "contradicted": []
+    },
+    "usage": { "inputTokens": 2100, "outputTokens": 150, "costUsdEstimate": 0.018 },
+    "elapsedMs": 5600
+  },
+  {
+    "output": {
+      "claims": [
+        { "text": "A native dependency such as Sharp needs an explicit allow-list entry before pnpm 10 builds it", "url": "http://127.0.0.1:9/github.com/pnpm/pnpm/issues/9046", "quote": "sharp is not built until it is added to onlyBuiltDependencies", "confidence": 0.75, "sub_question": 3, "load_bearing": true, "primary": false },
+        { "text": "pnpm approve-builds adds packages to the build allow list interactively.", "url": "http://127.0.0.1:9/pnpm.io/cli/approve-builds", "quote": "Approve dependencies for running scripts during installation", "confidence": 0.9, "sub_question": 3, "load_bearing": false, "primary": true }
+      ]
+    },
+    "usage": { "inputTokens": 8400, "outputTokens": 380, "costUsdEstimate": 0.0687 },
+    "elapsedMs": 41000,
+    "toolCalls": { "WebSearch": 2, "WebFetch": 2 }
+  },
+  {
+    "output": { "claims": [] },
+    "usage": { "inputTokens": 12600, "outputTokens": 40, "costUsdEstimate": 0.0951 },
+    "elapsedMs": 57000,
+    "toolCalls": { "WebSearch": 4, "WebFetch": 2 }
+  }
+]

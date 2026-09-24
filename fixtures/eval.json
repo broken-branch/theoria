@@ -1,0 +1,23 @@
+{
+  "m1-calibration": { "mode": "research", "tier": "quick", "completions": ["m1-calibration/replay.json"] },
+  "m1-research": {
+    "mode": "research",
+    "tier": "deep",
+    "completions": ["m1-intake.json", "m1-scope.json", "m1-research/round-1.json", "m1-research/round-2.json", "m1-research/escalation.json", "m1-write.json"]
+  },
+  "m4-decision": {
+    "mode": "decision",
+    "tier": "deep",
+    "completions": [
+      "m4-decision/intake.json",
+      "m1-scope.json",
+      "m1-research/round-1.json",
+      "m1-research/round-2.json",
+      "m1-research/escalation.json",
+      "m4-decision/write.json",
+      "m4-decision/critic.json",
+      "m4-decision/critic-answers.json"
+    ]
+  },
+  "m4-decision/calibration": { "mode": "decision", "tier": "quick", "completions": ["m4-decision/calibration/replay.json"] }
+}

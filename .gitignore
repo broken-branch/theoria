@@ -1,0 +1,13 @@
+node_modules/
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+test-results/
+playwright-report/
+# Local tool settings; never committed
+.claude/settings.local.json
+dist/
+*.tgz

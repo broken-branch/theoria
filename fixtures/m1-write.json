@@ -1,0 +1,7 @@
+[
+  {
+    "output": "# Research report: should a small team adopt pnpm workspaces?\n\n## Executive summary\n\nThe replay run produced no reachable evidence, so it cannot support a recommendation.\n\n## Findings\n\nNo verified or flagged claims remained after citation verification.\n\n## Open questions\n\n- The brief remains open until its sources are reachable.\n\nResearch stopped at the configured round limit.\n",
+    "usage": { "inputTokens": 2900, "outputTokens": 760, "costUsdEstimate": 0.0331 },
+    "elapsedMs": 21000
+  }
+]

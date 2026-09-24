@@ -1,0 +1,36 @@
+[
+  {
+    "output": {
+      "objections": [
+        {
+          "target": {
+            "option": "Adopt pnpm workspaces"
+          },
+          "objection": "The matrix has no criterion for tooling compatibility, yet the rationale concedes it is unproven: the failure most likely to undo the move is scored nowhere.",
+          "evidence_to_settle": "A verified claim naming a common tool that breaks under pnpm's strict layout, or one stating that none of the team's tools does."
+        },
+        {
+          "target": {
+            "option": "Do nothing"
+          },
+          "objection": "Doing nothing is scored 0.3 on dependency safety from the same claim that scores the recommendation 0.9; c1 says what pnpm prevents, not how often a phantom dependency bites a two-to-five package team.",
+          "evidence_to_settle": "A report of a phantom dependency failing a small monorepo in practice."
+        },
+        {
+          "target": {
+            "option": "Adopt pnpm workspaces",
+            "criterion": "Onboarding time"
+          },
+          "objection": "c3 says workspace:* links sibling packages; it says nothing about how long a new developer takes to set up.",
+          "evidence_to_settle": "A measured or reported onboarding time for a pnpm workspace against the current layout."
+        }
+      ]
+    },
+    "usage": {
+      "inputTokens": 2900,
+      "outputTokens": 520,
+      "costUsdEstimate": 0.0246
+    },
+    "elapsedMs": 17000
+  }
+]

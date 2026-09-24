@@ -1,0 +1,30 @@
+[
+  {
+    "output": { "questions": [], "tree": ["What evidence would answer the brief?"], "tier": "quick" },
+    "usage": { "inputTokens": 10, "outputTokens": 5, "costUsdEstimate": 0.0001 },
+    "elapsedMs": 10
+  },
+  {
+    "output": {
+      "northStar": "Answer the calibration brief from verified evidence.",
+      "subQuestions": [{ "question": "What evidence would answer the brief?", "sufficiency": "One primary source." }]
+    },
+    "usage": { "inputTokens": 10, "outputTokens": 5, "costUsdEstimate": 0.0001 },
+    "elapsedMs": 10
+  },
+  {
+    "output": { "assignments": [{ "focus": "Find a primary source.", "sub_questions": [1] }], "contradicted": [] },
+    "usage": { "inputTokens": 10, "outputTokens": 5, "costUsdEstimate": 0.0001 },
+    "elapsedMs": 10
+  },
+  {
+    "output": { "claims": [] },
+    "usage": { "inputTokens": 10, "outputTokens": 5, "costUsdEstimate": 0.0001 },
+    "elapsedMs": 10
+  },
+  {
+    "output": "# Calibration report\n\nNo evidence was returned by the offline replay.",
+    "usage": { "inputTokens": 10, "outputTokens": 5, "costUsdEstimate": 0.0001 },
+    "elapsedMs": 10
+  }
+]

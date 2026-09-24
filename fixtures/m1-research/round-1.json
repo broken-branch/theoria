@@ -1,0 +1,43 @@
+[
+  {
+    "output": {
+      "assignments": [
+        { "focus": "Read pnpm's own motivation and workspaces pages first; confirm each with one independent write-up.", "sub_questions": [1, 2] },
+        { "focus": "The pnpm 10 release notes and the onlyBuiltDependencies setting, then one report of the friction with a native dependency.", "sub_questions": [3] },
+        { "focus": "Named tools that break under pnpm's strict layout and the shamefully-hoist workaround, from two independent sources.", "sub_questions": [4] }
+      ],
+      "contradicted": []
+    },
+    "usage": { "inputTokens": 1400, "outputTokens": 180, "costUsdEstimate": 0.0138 },
+    "elapsedMs": 6100
+  },
+  {
+    "output": {
+      "claims": [
+        { "text": "pnpm's strict node_modules layout stops a package importing a dependency it does not declare.", "url": "http://127.0.0.1:9/pnpm.io/motivation", "quote": "a package can only access the dependencies it declares in its package.json", "confidence": 0.9, "sub_question": 1, "load_bearing": true, "primary": true },
+        { "text": "pnpm's strict node_modules layout stops a package importing a dependency it does not declare.", "url": "http://127.0.0.1:9/blog.example.dev/phantom-dependencies", "quote": "with pnpm the phantom dependency simply fails to resolve", "confidence": 0.8, "sub_question": 1, "load_bearing": true, "primary": false },
+        { "text": "The workspace protocol workspace:* links a sibling package from the workspace without publishing it.", "url": "http://127.0.0.1:9/pnpm.io/workspaces", "quote": "workspace:* will link the package from the workspace", "confidence": 0.95, "sub_question": 2, "load_bearing": true, "primary": true }
+      ]
+    },
+    "usage": { "inputTokens": 9800, "outputTokens": 620, "costUsdEstimate": 0.0832 },
+    "elapsedMs": 48000,
+    "toolCalls": { "WebSearch": 3, "WebFetch": 2 }
+  },
+  {
+    "output": {
+      "claims": [
+        { "text": "Since pnpm 10, dependency lifecycle scripts run only for packages listed in onlyBuiltDependencies.", "url": "http://127.0.0.1:9/pnpm.io/settings#onlybuiltdependencies", "quote": "Only the packages listed here are allowed to run build scripts", "confidence": 0.9, "sub_question": 3, "load_bearing": true, "primary": true },
+        { "text": "A native dependency such as sharp needs an explicit allow-list entry before pnpm 10 builds it.", "url": "http://127.0.0.1:9/github.com/pnpm/pnpm/issues/9046", "quote": "sharp is not built until it is added to onlyBuiltDependencies", "confidence": 0.7, "sub_question": 3, "load_bearing": true, "primary": false }
+      ]
+    },
+    "usage": { "inputTokens": 7600, "outputTokens": 410, "costUsdEstimate": 0.0621 },
+    "elapsedMs": 39000,
+    "toolCalls": { "WebSearch": 2, "WebFetch": 2 }
+  },
+  {
+    "output": { "claims": [] },
+    "usage": { "inputTokens": 11200, "outputTokens": 60, "costUsdEstimate": 0.0849 },
+    "elapsedMs": 52000,
+    "toolCalls": { "WebSearch": 5, "WebFetch": 2 }
+  }
+]

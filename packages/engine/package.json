@@ -1,0 +1,13 @@
+{
+  "name": "@theoria/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@theoria/core": "workspace:*",
+    "@theoria/providers": "workspace:*"
+  }
+}

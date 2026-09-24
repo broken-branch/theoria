@@ -1,0 +1,8 @@
+[
+  {
+    "output": { "claims": [] },
+    "usage": { "inputTokens": 15800, "outputTokens": 40, "costUsdEstimate": 0.1191 },
+    "elapsedMs": 71000,
+    "toolCalls": { "WebSearch": 6, "WebFetch": 3 }
+  }
+]

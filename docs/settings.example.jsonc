@@ -1,0 +1,27 @@
+// Theoria's settings file: ~/.config/theoria/settings.json (or $THEORIA_HOME/settings.json), read once when
+// `theoria run`, `theoria open`, `theoria calibrate` or `theoria doctor` starts. Strict JSON there: these comments are for this example.
+//
+// Every key is optional. Absent, every role runs claude-opus-5-5 on the Claude Agent SDK at the effort its stage sets.
+// A role named here is re-pointed: "provider" is "claude" (the Agent SDK), "codex" (`codex exec` on a ChatGPT
+// subscription), "gemini" (the Gemini CLI on a Google subscription), or "openai-compatible". "model" and "effort"
+// (low, medium, high, xhigh, max) override that provider's defaults for the role.
+//
+// Subscription providers receive no API key. An OpenAI-compatible role may name exactly one key variable; keyed
+// remote endpoints require HTTPS.
+{
+  "roles": {
+    "critic": { "provider": "codex" },
+    "scope": { "provider": "gemini" },
+    "writer": {
+      "provider": "openai-compatible",
+      "model": "qwen3:30b",
+      "baseUrl": "http://127.0.0.1:11434/v1"
+    },
+    "intake": {
+      "provider": "openai-compatible",
+      "model": "openai/gpt-5.4",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "apiKeyEnv": "OPENROUTER_API_KEY"
+    }
+  }
+}

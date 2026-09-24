@@ -1,0 +1,24 @@
+# Maintainer: broken-branch <284984404+broken-branch@users.noreply.github.com>
+# A wrapper around the npm package: `pnpm tarball` in the repository produces the same tarball `npm publish`
+# uploads. Not built in CI; published by hand after a release.
+pkgname=nodejs-theoria
+_npmname=theoria
+pkgver=2.3.0
+pkgrel=1
+pkgdesc="Local-first research and decision runs on the AI you already have — Claude, ChatGPT, Gemini, any OpenAI-compatible endpoint or a local model: a brief in, a cited, verified report out."
+arch=('any')
+url="https://github.com/broken-branch/theoria"
+depends=('nodejs>=24')
+makedepends=('npm')
+optdepends=('claude-code: the default provider, logged in with `claude auth login`'
+            'codex: the optional cross-vendor critic, when settings name it')
+source=("https://registry.npmjs.org/$_npmname/-/$_npmname-$pkgver.tgz")
+noextract=("$_npmname-$pkgver.tgz")
+sha256sums=('SKIP')
+
+package() {
+  npm install -g --prefix "$pkgdir/usr" --cache "$srcdir/npm-cache" "$srcdir/$_npmname-$pkgver.tgz"
+  # npm leaves the build user as owner of everything it installs (https://bugs.archlinux.org/task/63396)
+  chown -R root:root "$pkgdir"
+  # Playwright's Chromium is per user, not part of the package: `theoria doctor` prints the install command.
+}

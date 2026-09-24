@@ -1,0 +1,23 @@
+[
+  {
+    "output": {
+      "answers": [
+        {
+          "answer": "Conceded: no claim covers tooling compatibility, so the score stays unproven and the open question stands.",
+          "claims": []
+        },
+        {
+          "answer": "c1 is the primary source and states the failure mode pnpm removes; frequency is not needed to score safety, because any undeclared import is a latent break that the current layout cannot detect.",
+          "claims": ["c1"]
+        },
+        {
+          "answer": "c3 shows that one install links every sibling package, which is the setup step the criterion measures; no claim contradicts it.",
+          "claims": ["c3"]
+        }
+      ],
+      "recommendation": "Adopt pnpm workspaces"
+    },
+    "usage": { "inputTokens": 3600, "outputTokens": 410, "costUsdEstimate": 0.0298 },
+    "elapsedMs": 15000
+  }
+]

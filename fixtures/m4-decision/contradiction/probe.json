@@ -1,0 +1,20 @@
+[
+  {
+    "output": {
+      "claims": [
+        {
+          "text": "npm's hoisted node_modules lets a package import a dependency it never declared.",
+          "url": "http://127.0.0.1:9/docs.npmjs.com/cli/configuring-npm/folders",
+          "quote": "a package can require modules that it does not list as dependencies",
+          "confidence": 0.85,
+          "sub_question": 1,
+          "load_bearing": true,
+          "primary": true
+        }
+      ]
+    },
+    "usage": { "inputTokens": 5200, "outputTokens": 240, "costUsdEstimate": 0.0426 },
+    "elapsedMs": 21000,
+    "toolCalls": { "WebSearch": 2, "WebFetch": 1 }
+  }
+]

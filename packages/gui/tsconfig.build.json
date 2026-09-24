@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.build.base.json",
+  "references": [{ "path": "../core/tsconfig.build.json" }, { "path": "../engine/tsconfig.build.json" }, { "path": "../providers/tsconfig.build.json" }]
+}
