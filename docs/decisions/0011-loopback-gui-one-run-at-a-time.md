@@ -41,3 +41,4 @@ screen and submits nothing — the bar plugin's brief box hands a brief to the a
 plugin (`omarchy-theoria`) open a one-time `/open/<code>` link from `POST /api/open`, which sets the session
 cookie and redirects to `/`, `/?run=<id>` or `/?brief=<text>`. `server.json`'s `url` and `GET /api/status?token=…`
 are unchanged.
+Amended by THEO-80 (#172, 2026-09-24): `server.json` carries a random `instanceId`; an unauthenticated `GET /api/status` returns only that id, and `theoria open` sends its bearer token only to a loopback URL whose id matches. Three failed probes of an unchanged record from a live PID mean it is stale: the opener replaces it and serves. A record that changes mid-probe gets its own bounded probe. The plugin's `?token=` status call is unchanged.

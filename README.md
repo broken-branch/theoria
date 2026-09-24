@@ -10,7 +10,7 @@ It runs on whatever AI you already have. Out of the box that is a Claude subscri
 SDK; a role can be sent to a ChatGPT subscription (the `codex` CLI), a Google one (the `gemini` CLI), or any
 OpenAI-compatible endpoint — OpenAI, OpenRouter, or a model running locally under Ollama or llama.cpp, which
 costs nothing. Each of the six model roles, including the researcher, can use any provider and has its own model
-and effort level — see Settings. No key is read from your environment unless a role names the variable to read it from.
+and effort level — see Settings. A key is read from your environment only when a role or Brave Search names its variable.
 
 ## Install
 
@@ -40,7 +40,7 @@ theoria doctor
 prints one line per requirement — `ok:`, `warn:` or `fix:` with the command that fixes it — and exits 1 while anything
 needs fixing. It checks Node, Playwright's Chromium (the report page and the PDF export render in it; the fix
 line is the one-off download), whether the desktop launcher is installed, that each provider named by the settings
-is available and authenticated (or `claude` when none is named), and that the data directory is writable.
+is available and authenticated for the six effective roles, and that the data directory is writable.
 
 ## Use
 
@@ -55,7 +55,7 @@ theoria resume <id>   # finish a run whose process died, from the last stage it 
 
 `theoria open` prints the one-time page URL it opens; the random port is visible, but the launch token never appears
 in a process argument or browser URL. Opening Theoria again while a run is going returns to that run instead of
-opening a second window; a run
+opening a second server; a run
 waiting for clarification or plan confirmation reopens on that intake flow. A `brief` query parameter prefills the
 New run brief without submitting it.
 `THEORIA_NO_BROWSER=1` prints the URL without opening anything. `theoria run` is the same engine on the
@@ -127,9 +127,11 @@ that setting, Theoria sends no authorization header. A role with `apiKeyEnv` mus
 on the loopback host. An `openai-compatible` researcher needs a `search` setting and a model that supports tool
 calling. For Ollama, choose a tools-capable model and raise `num_ctx` in its Modelfile for long prompts;
 Ollama's `/v1` API cannot set `num_ctx`. For llama.cpp, start the server with `--jinja`.
+The OpenAI-compatible adapter records token counts, but its dollar cost is unknown; a zero estimate does not mean a keyed endpoint is free.
 
-Research caps: Claude and OpenAI-compatible check before each web tool; Gemini checks with a `BeforeTool` hook, but
-its token ceiling is checked when final stats arrive. Codex counts live `web_search` events and stops after an
+Research caps: Claude and OpenAI-compatible check before each web tool, and fetch pages through Theoria's own
+guarded fetcher. Gemini searches only (its CLI's page fetch is turned off, because Theoria cannot guard it), checks
+each search with a `BeforeTool` hook, and its token ceiling is checked when final stats arrive. Codex counts live `web_search` events and stops after an
 overage, returning the research already written; its token ceiling is approximate because usage arrives at
 `turn.completed`.
 

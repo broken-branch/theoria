@@ -39,7 +39,8 @@ async function theoria(stdin: string, ...args: string[]) {
 }
 
 it("prints the CLI package version", async () => {
-  expect(await theoria("", "--version")).toMatchObject({ code: 0, stdout: "2.3.0\n", stderr: "" });
+  const { version } = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../package.json"), "utf8")) as { version: string };
+  expect(await theoria("", "--version")).toMatchObject({ code: 0, stdout: `${version}\n`, stderr: "" });
 });
 
 describe("theoria open", () => {
@@ -49,7 +50,7 @@ describe("theoria open", () => {
     const gui = await serve({ port: 0, store, client });
 
     try {
-      writeFileSync(path.join(home, "server.json"), JSON.stringify({ url: gui.url, pid: process.pid, startedAt: Date.now() }));
+      writeFileSync(path.join(home, "server.json"), JSON.stringify({ url: gui.url, pid: process.pid, startedAt: Date.now(), instanceId: gui.instanceId }));
       const response = await fetch(new URL("/api/runs" + new URL(gui.url).search, gui.url), {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -103,6 +104,34 @@ describe("theoria open", () => {
     }
   });
 
+  it("replaces an unchanged discovery file with a live but foreign pid", async () => {
+    let requests = 0;
+    const foreign = createServer((_request, response) => {
+      requests++;
+      response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ instanceId: "foreign-id" }));
+    });
+    await new Promise<void>((resolve) => foreign.listen(0, "127.0.0.1", resolve));
+    const port = (foreign.address() as AddressInfo).port;
+    const discoveryFile = path.join(home, "server.json");
+    writeFileSync(discoveryFile, JSON.stringify({ url: `http://127.0.0.1:${port}/?token=stale-token`, pid: process.pid, instanceId: "old-id" }));
+    const child = spawn(process.execPath, [MAIN, "open", "--port", "0"], {
+      env: { ...process.env, THEORIA_HOME: home, THEORIA_NO_BROWSER: "1" },
+    });
+    const lines = createInterface({ input: child.stdout });
+    try {
+      const [line] = await once(lines, "line") as [string];
+      expect(line).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/open\/[A-Za-z0-9_-]+$/);
+      expect(new URL(line).port).not.toBe(String(port));
+      expect(requests).toBe(4);
+      expect(JSON.parse(readFileSync(discoveryFile, "utf8"))).toMatchObject({ pid: child.pid });
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGINT");
+      await once(child, "exit");
+      lines.close();
+      await new Promise<void>((resolve, reject) => foreign.close((error) => error ? reject(error) : resolve()));
+    }
+  });
+
   it("gives concurrent opens one serving URL and one discovery file", async () => {
     new RunStore(path.join(home, "runs.sqlite")).close();
     const children = [0, 1].map(() => {
@@ -129,8 +158,8 @@ describe("theoria open", () => {
       expect(new Set(urls.map((url) => new URL(url).origin)).size).toBe(1);
       expect((await fetch(urls[0]!, { redirect: "manual" })).status).toBe(303);
       const discovery = path.join(home, "server.json");
-      const saved = JSON.parse(readFileSync(discovery, "utf8")) as { url: string; pid: number; startedAt: number };
-      expect(saved).toMatchObject({ url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/\?token=/), pid: expect.any(Number), startedAt: expect.any(Number) });
+      const saved = JSON.parse(readFileSync(discovery, "utf8")) as { url: string; pid: number; startedAt: number; instanceId: string };
+      expect(saved).toMatchObject({ url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+\/\?token=/), pid: expect.any(Number), startedAt: expect.any(Number), instanceId: expect.stringMatching(/^[A-Za-z0-9_-]+$/) });
       expect(new URL(saved.url).origin).toBe(new URL(urls[0]!).origin);
       expect(children.map(({ child }) => child.pid)).toContain(saved.pid);
       expect(statSync(discovery).mode & 0o777).toBe(0o600);

@@ -45,4 +45,4 @@ export {
   type Usage,
   type Verification,
 } from "./schemas.ts";
-export { readSettings, writeSettings, SettingsSchema, InvalidSettingsFileError, type Provider, type Settings } from "./settings.ts";
+export { configuredKeyEnvs, readSettings, writeSettings, SettingsSchema, InvalidSettingsFileError, type Provider, type Settings } from "./settings.ts";

@@ -58,6 +58,17 @@ const client = (limits = { inactivityTimeoutMs: 10_000, hardTimeoutMs: 10_000 },
 const request = { role: "critic" as const, system: "sys", prompt: "hi", effort: "max" as const, signal: new AbortController().signal };
 
 describe("CodexExecClient", () => {
+  it("rejects an answer file one byte over its cap", async () => {
+    stubCodex('fs.writeFileSync(answerFile, "x".repeat(2 * 1024 * 1024 + 1)); process.exit(0);');
+    await expect(client().complete(request)).rejects.toThrow("codex answer exceeds 2097152 bytes");
+  });
+
+  it("rejects a JSONL line one byte over its cap", async () => {
+    stubCodex('process.on("SIGTERM", () => {}); process.stdout.write("x".repeat(1024 * 1024 + 1) + "\\n"); setInterval(() => {}, 1000);');
+    const started = Date.now();
+    await expect(client().complete(request)).rejects.toThrow("codex stream line exceeds 1048576 bytes");
+    expect(Date.now() - started).toBeLessThan(6_000);
+  }, 7_000);
   it("runs a structured call on pinned argv, the system and prompt on stdin, and parses the answer file through the schema", async () => {
     const stub = stubCodex(ANSWERS);
     const c = client();
@@ -166,7 +177,6 @@ setInterval(() => {}, 1000);`);
     expect(completion.output).toBe("first claim");
     expect(events.filter(event => event.type === "call.tool")).toMatchObject([
       { tool: "WebSearch", detail: "first" },
-      { tool: "WebSearch", detail: "second" },
     ]);
     expect(events.filter(event => event.type === "call.text")).toMatchObject([{ text: "first claim" }]);
   });

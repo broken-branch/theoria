@@ -67,6 +67,12 @@ const client = (limits = { inactivityTimeoutMs: 10_000, hardTimeoutMs: 10_000 },
 const request = { role: "critic" as const, system: "sys", prompt: "hi", effort: "max" as const, signal: new AbortController().signal };
 
 describe("GeminiCliClient", () => {
+  it("rejects accumulated assistant text one character over its cap", async () => {
+    stubGemini('process.on("SIGTERM", () => {}); for (let i = 0; i < 5; i++) process.stdout.write(JSON.stringify({ type: "message", role: "assistant", content: "x".repeat(i === 4 ? 1 : 512 * 1024) }) + "\\n"); setInterval(() => {}, 1000);');
+    const started = Date.now();
+    await expect(client().complete(request)).rejects.toThrow("gemini answer exceeds 2097152 characters");
+    expect(Date.now() - started).toBeLessThan(6_000);
+  }, 7_000);
   it("returns structured output from streamed deltas and logs the CLI's usage", async () => {
     const stub = stubGemini(ANSWER);
     const c = client();
@@ -189,7 +195,7 @@ const invoke = (tool_name) => new Promise(resolve => {
     const result = await c.complete({ ...request, role: "researcher", tools: ["WebSearch", "WebFetch"], canUseTool: () => events.filter(event => event.type === "call.tool").length ? "tool_cap" : "allow" });
     expect(result.output).toBe("claims");
     expect(stub.seen.policy).toContain('toolName = "google_web_search"\ndecision = "allow"');
-    expect(stub.seen.policy).toContain('toolName = "web_fetch"\ndecision = "allow"');
+    expect(stub.seen.policy).toContain('toolName = "web_fetch"\ndecision = "deny"');
     expect(stub.seen.hookSettings?.hooks.BeforeTool[0]?.hooks[0]?.command).toContain("before-tool.cjs");
     expect(stub.seen.hookSettings?.hooks.BeforeTool[0]?.hooks[0]?.command).not.toContain("gate.sock");
     expect(stub.seen.env.THEORIA_GEMINI_GATE_SOCKET).toMatch(/theoria-gemini-.*gate\.sock/);
@@ -214,6 +220,7 @@ const invoke = (tool_name, tool_input) => new Promise(resolve => {
   for (const [name, input] of [
     ["web_fetch", { prompt: "Summarize http://127.0.0.1/" }],
     ["web_fetch", { prompt: "Compare https://1.1.1.1/ with http://10.1.2.3/" }],
+    ["web_fetch", { prompt: "Summarize https://1.1.1.1/" }],
     ["read_file", { file_path: "/etc/passwd" }],
     ["run_shell_command", { command: "id" }],
     ["google_web_search", { query: "topic" }]
@@ -225,7 +232,7 @@ const invoke = (tool_name, tool_input) => new Promise(resolve => {
     const result = await client().complete({ ...request, tools: ["WebSearch", "WebFetch"] });
     expect(result.output).toBe("ok");
     const decisions = JSON.parse(readFileSync(path.join(dir, "unsafe-decisions.json"), "utf8")) as { decision: string }[];
-    expect(decisions.map(({ decision }) => decision)).toEqual(["deny", "deny", "deny", "deny", "allow"]);
+    expect(decisions.map(({ decision }) => decision)).toEqual(["deny", "deny", "deny", "deny", "deny", "allow"]);
   });
 
   it("uses the same trusted hook command across calls while giving each a new socket", async () => {

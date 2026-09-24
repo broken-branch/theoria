@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { AudienceSchema, buildExport, type RunStore } from "@theoria/core";
@@ -32,8 +32,9 @@ export async function exportRun(
   const base = entered.replace(/\.(?:txt|md|pdf|json)$/i, "");
   const written: string[] = [];
   const write = (file: string, content: string) => {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, content, "utf8");
+    mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    writeFileSync(file, content, { encoding: "utf8", mode: 0o600 });
+    chmodSync(file, 0o600);
     written.push(file);
   };
   try {

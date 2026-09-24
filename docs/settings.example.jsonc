@@ -1,5 +1,5 @@
-// Theoria's settings file: ~/.config/theoria/settings.json (or $THEORIA_HOME/settings.json), read once when
-// `theoria run`, `theoria open`, `theoria calibrate` or `theoria doctor` starts. Strict JSON there: these comments are for this example.
+// Theoria's settings file: ~/.config/theoria/settings.json (or $THEORIA_HOME/settings.json).
+// `theoria open` rereads it for each new run; other CLI commands read it at invocation. Strict JSON there: these comments are for this example.
 //
 // Every key is optional. Absent, every role runs claude-opus-5-5 on the Claude Agent SDK at the effort its stage sets.
 // A role named here is re-pointed: "provider" is "claude" (the Agent SDK), "codex" (`codex exec` on a ChatGPT

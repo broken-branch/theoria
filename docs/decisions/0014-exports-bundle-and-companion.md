@@ -24,3 +24,4 @@ not persisted), `liveness` is always `live` (a dropped claim never reaches `sour
 `assumptions` is empty until a run persists it; `contradictions[]` holds the decision record's settled
 contradictions in decision mode and is empty in research mode (0017). The companion is `<name>.llms.md`
 beside the human file (M3 audit D1). PDF and the full Markdown renderer are THEO-16's.
+Amended by THEO-80 (#172, 2026-09-24): exported files are written 0600 and the directories the export creates 0700, like the run store.

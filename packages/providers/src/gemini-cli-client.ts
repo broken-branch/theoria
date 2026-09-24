@@ -10,7 +10,6 @@ import { z, type ZodType } from "zod";
 import { runCall, type CallGuard, type CallLimits } from "./call-guard.ts";
 import { childEnv, outputSchema } from "./child-env.ts";
 import type { CompleteRequest, Completion, ModelClient, WebTool } from "./model-client.ts";
-import { publicAddress } from "./page-fetch.ts";
 
 /** The stable Pro model on a Google subscription; a per-role model is a settings override. */
 export const GEMINI_MODEL = "gemini-2.5-pro";
@@ -24,6 +23,7 @@ const StreamEventSchema = z.discriminatedUnion("type", [
 const GEMINI_ENV = ["GOOGLE_GENAI_USE_VERTEXAI", "GOOGLE_GEMINI_BASE_URL", "GOOGLE_APPLICATION_CREDENTIALS", "GOOGLE_CLOUD_PROJECT"];
 const MAX_HOOK_BYTES = 65_536;
 const MAX_STREAM_LINE = 1024 * 1024;
+export const MAX_GEMINI_ANSWER_CHARS = 2 * 1024 * 1024;
 
 function parseResponse(role: CompleteRequest<unknown>["role"], response: string): unknown {
   const fenced = /^\s*```(?:json)?\s*\n?([\s\S]*?)\n?```\s*$/i.exec(response);
@@ -100,7 +100,7 @@ export class GeminiCliClient implements ModelClient {
         mkdirSync(cwd, { recursive: true, mode: 0o700 });
         const policy = path.join(dir, "web-policy.toml");
         writeFileSync(policy, (["WebSearch", "WebFetch"] as const).map((tool) =>
-          `[[rule]]\ntoolName = "${tool === "WebSearch" ? "google_web_search" : "web_fetch"}"\ndecision = "${request.tools?.includes(tool) ? "allow" : "deny"}"\npriority = 100\n`,
+          `[[rule]]\ntoolName = "${tool === "WebSearch" ? "google_web_search" : "web_fetch"}"\ndecision = "${tool === "WebSearch" && request.tools?.includes(tool) ? "allow" : "deny"}"\npriority = 100\n`,
         ).join("\n"));
         {
           const socketPath = path.join(dir, "gate.sock");
@@ -124,24 +124,14 @@ export class GeminiCliClient implements ModelClient {
               try {
                 const hook = z.object({ tool_name: z.string(), tool_input: z.record(z.string(), z.unknown()).optional() }).parse(JSON.parse(input));
                 const tool: WebTool | undefined = hook.tool_name === "google_web_search" ? "WebSearch" : hook.tool_name === "web_fetch" ? "WebFetch" : undefined;
-                let publicUrl = true;
-                if (tool === "WebFetch") {
-                  try {
-                    const prompt = hook.tool_input?.prompt;
-                    const urls = typeof prompt === "string" ? [...prompt.matchAll(/https?:\/\/\S+/gi)].map(([url]) => url) : hook.tool_input?.urls ?? hook.tool_input?.url;
-                    const targets = Array.isArray(urls) ? urls : [urls];
-                    if (!targets.length || targets.some((url) => typeof url !== "string")) throw new Error("missing URL");
-                    for (const url of targets as string[]) await publicAddress(new URL(url));
-                  } catch { publicUrl = false; }
-                }
-                const decision = publicUrl && tool && request.tools?.includes(tool) ? request.canUseTool?.(tool, { inputTokens: 0, outputTokens: 0, costUsdEstimate: 0 }) ?? "allow" : "tool_cap";
+                const decision = tool === "WebSearch" && request.tools?.includes(tool) ? request.canUseTool?.(tool, { inputTokens: 0, outputTokens: 0, costUsdEstimate: 0 }) ?? "allow" : "tool_cap";
                 const observed = pendingTools.shift();
                 if (decision === "allow" && tool) {
                   const detail = observed?.tool === tool ? observed.detail : hook.tool_input?.query ?? hook.tool_input?.url;
                   this.events.emit("event", { type: "call.tool", callId, role: request.role, tool, ...(typeof detail === "string" ? { detail: detail.slice(0, 80) } : {}) });
                 }
                 connection.end(JSON.stringify(decision === "allow" ? { decision: "allow" } : {
-                  decision: "deny", reason: !publicUrl ? "Web fetch requires public http(s) URLs." : !tool ? "Only web tools are available." : decision === "spend"
+                  decision: "deny", reason: tool === "WebFetch" ? "Gemini web fetch is unavailable." : !tool ? "Only web tools are available." : decision === "spend"
                     ? "The run's token ceiling was reached. Answer with the claims you have."
                     : "The run's tool-call cap was reached. Answer with the claims you have.",
                 }));
@@ -199,6 +189,13 @@ export class GeminiCliClient implements ModelClient {
         const value = event.data;
         if (value.type === "message" && value.role === "assistant") {
           deltas += value.content;
+          if (deltas.length > MAX_GEMINI_ANSWER_CHARS) {
+            streamError = new Error(`gemini answer exceeds ${MAX_GEMINI_ANSWER_CHARS} characters`);
+            child.kill("SIGTERM");
+            forceKill = setTimeout(() => child.kill("SIGKILL"), 5_000);
+            forceKill.unref();
+            return;
+          }
           if (value.content) this.events.emit("event", { type: "call.text", callId, text: value.content });
         } else if (value.type === "tool_use" && (value.tool_name === "google_web_search" || value.tool_name === "web_fetch")) {
           const detail = value.parameters?.query ?? value.parameters?.url;

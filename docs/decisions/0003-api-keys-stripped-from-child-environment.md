@@ -10,4 +10,4 @@ and asserts the child never sees them.
 **Why.** Theoria runs on the Claude subscription only. A key inherited from a developer's shell would bill an API
 account by accident and open the per-token billing path the proposal rules out.
 
-**Consequence.** No API-key setting will exist. A provider adapter added later inherits this rule and the test.
+**Consequence.** No API-key setting will exist (superseded by 0031: an `openai-compatible` role and the Brave search setting each read the one variable they name; the stripping rule here is unchanged). A provider adapter added later inherits this rule and the test.

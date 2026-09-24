@@ -1,9 +1,8 @@
 import { spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, fstatSync, symlinkSync, writeFileSync, closeSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { createInterface } from "node:readline";
 import type { ModelEvent, ModelEvents, Usage } from "@theoria/core";
 import { z, type ZodType } from "zod";
 import { runCall, type CallGuard, type CallLimits } from "./call-guard.ts";
@@ -12,6 +11,17 @@ import type { CompleteRequest, Completion, ModelClient } from "./model-client.ts
 
 /** The default on the ChatGPT subscription; a per-role model is a settings override. */
 export const CODEX_MODEL = "gpt-6-luna";
+export const MAX_CODEX_ANSWER_BYTES = 2 * 1024 * 1024;
+export const MAX_CODEX_STREAM_LINE_BYTES = 1024 * 1024;
+
+function readAnswer(file: string): string {
+  if (!existsSync(file)) return "";
+  const fd = openSync(file, "r");
+  try {
+    if (fstatSync(fd).size > MAX_CODEX_ANSWER_BYTES) throw new Error(`codex answer exceeds ${MAX_CODEX_ANSWER_BYTES} bytes`);
+    return readFileSync(fd, "utf8");
+  } finally { closeSync(fd); }
+}
 
 /** `codex exec --json` events the adapter reads; everything else on stdout is progress. */
 const CodexEventSchema = z.discriminatedUnion("type", [
@@ -85,7 +95,7 @@ export class CodexExecClient implements ModelClient {
         ];
         const { usage, failure, capReason, lastText } = await this.#run(callId, request, args, `${request.system}\n\n${request.prompt}`, guard, codexHome);
         if (failure) throw new Error(`codex exec failed: ${failure}`);
-        const answer = (existsSync(answerFile) ? readFileSync(answerFile, "utf8") : "") || lastText;
+        const answer = readAnswer(answerFile) || lastText;
         const measured = usage ?? { inputTokens: 0, outputTokens: 0, costUsdEstimate: 0 };
         if (capReason && request.role === "researcher" && request.schema) {
           try {
@@ -127,7 +137,10 @@ export class CodexExecClient implements ModelClient {
       child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
         stderr = (stderr + chunk).slice(-4096);
       });
-      createInterface({ input: child.stdout }).on("line", (line) => {
+      let streamError: Error | undefined;
+      let streamBuffer = Buffer.alloc(0);
+      const onLine = (line: string) => {
+        if (streamError) return;
         guard.touch();
         let event: unknown;
         try {
@@ -144,12 +157,13 @@ export class CodexExecClient implements ModelClient {
             if (!capReason && (!id || !seenSearches.has(id))) {
               if (id) seenSearches.add(id);
               const decision = request.canUseTool?.("WebSearch", usage ?? { inputTokens: 0, outputTokens: 0, costUsdEstimate: 0 }) ?? "allow";
-              this.events.emit("event", { type: "call.tool", callId, role: request.role, tool: "WebSearch", ...(codexEvent.item.query ? { detail: codexEvent.item.query.slice(0, 80) } : {}) });
               if (decision !== "allow") {
                 capReason = decision === "spend" ? "token ceiling" : "tool-call cap";
                 child.kill("SIGTERM");
                 forceKill = setTimeout(() => child.kill("SIGKILL"), 5_000);
                 forceKill.unref();
+              } else {
+                this.events.emit("event", { type: "call.tool", callId, role: request.role, tool: "WebSearch", ...(codexEvent.item.query ? { detail: codexEvent.item.query.slice(0, 80) } : {}) });
               }
             }
           }
@@ -171,6 +185,22 @@ export class CodexExecClient implements ModelClient {
         } else if (codexEvent.type === "error") {
           lastError = codexEvent.message;
         }
+      };
+      child.stdout.on("data", (chunk: Buffer) => {
+        if (streamError) return;
+        streamBuffer = Buffer.concat([streamBuffer, chunk]);
+        let end: number;
+        while ((end = streamBuffer.indexOf(10)) >= 0) {
+          if (end > MAX_CODEX_STREAM_LINE_BYTES) break;
+          onLine(streamBuffer.subarray(0, end).toString("utf8"));
+          streamBuffer = streamBuffer.subarray(end + 1);
+        }
+        if (streamBuffer.length > MAX_CODEX_STREAM_LINE_BYTES || end >= 0) {
+          streamError = new Error(`codex stream line exceeds ${MAX_CODEX_STREAM_LINE_BYTES} bytes`);
+          child.kill("SIGTERM");
+          forceKill = setTimeout(() => child.kill("SIGKILL"), 5_000);
+          forceKill.unref();
+        }
       });
       // An early exit closes the pipe under the prompt; the exit code, not EPIPE, is the error then.
       child.stdin.on("error", () => {});
@@ -183,6 +213,7 @@ export class CodexExecClient implements ModelClient {
       child.once("close", (code, signal) => {
         clearTimeout(forceKill);
         guard.controller.signal.removeEventListener("abort", onAbort);
+        if (streamError) return reject(streamError);
         if (code !== 0 && failure === undefined && capReason === undefined) {
           failure = `exit ${code ?? signal}${lastError || stderr.trim() ? `: ${lastError ?? stderr.trim().split("\n").at(-1)}` : ""}`;
         }

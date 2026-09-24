@@ -1,7 +1,7 @@
 import { accessSync, constants, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Settings } from "@theoria/core";
+import { configuredKeyEnvs, RoleSchema, type Settings } from "@theoria/core";
 import { checkSearch, compatibleModels, CompatibleModelsError, providerStatus } from "@theoria/providers";
 import { chromium } from "playwright";
 import { launcherPaths } from "./install.ts";
@@ -60,15 +60,15 @@ export async function doctor(settings: Settings, dataDir: string): Promise<Check
       ? { name: "launcher", ok: true, detail: "installed" }
       : { name: "launcher", ok: null, detail: "run theoria install" },
   );
-  const roles = Object.values(settings.roles ?? {});
-  const apiKeyEnvs = [...roles.flatMap((role) => role.apiKeyEnv ? [role.apiKeyEnv] : []), ...(settings.search?.provider === "brave" ? [settings.search.apiKeyEnv] : [])];
-  if (roles.length === 0 || roles.some((role) => role.provider === undefined || role.provider === "claude")) {
+  const providers = new Set(RoleSchema.options.map((role) => settings.roles?.[role]?.provider ?? "claude"));
+  const apiKeyEnvs = configuredKeyEnvs(settings);
+  if (providers.has("claude")) {
     checks.push(await providerStatus("claude", apiKeyEnvs));
   }
-  if (roles.some((role) => role.provider === "codex")) {
+  if (providers.has("codex")) {
     checks.push(await providerStatus("codex", apiKeyEnvs));
   }
-  if (roles.some((role) => role.provider === "gemini")) {
+  if (providers.has("gemini")) {
     checks.push(await providerStatus("gemini", apiKeyEnvs));
   }
   checks.push(...(await openAiCompatibleChecks(settings)));

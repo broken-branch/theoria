@@ -110,8 +110,9 @@ describe("theoria doctor", () => {
     expect(lines[0]).toBe(`ok: node — v${process.versions.node}`);
     expect(lines[1]).toMatch(/^fix: browser — Playwright's Chromium is missing: node \S+playwright\/cli\.js install chromium$/);
     expect(lines[2]).toBe("warn: launcher — run theoria install");
-    expect(lines[3]).toBe("fix: codex — not logged in: codex login");
-    expect(lines[4]).toBe(`ok: data — ${home} is writable`);
+    expect(lines[3]).toBe("fix: claude — not logged in: claude auth login");
+    expect(lines[4]).toBe("fix: codex — not logged in: codex login");
+    expect(lines[5]).toBe(`ok: data — ${home} is writable`);
   });
 
   it("names the install when a provider is not on PATH", async () => {
@@ -168,7 +169,7 @@ describe("theoria doctor", () => {
     }
   });
 
-  it("does not check claude when settings name only another provider", async () => {
+  it("checks Claude for roles left at the default when another role names a provider", async () => {
     stub("gemini", 0);
     mkdirSync(path.join(home, ".gemini"));
     writeFileSync(path.join(home, ".gemini", "oauth_creds.json"), "{}");
@@ -178,7 +179,7 @@ describe("theoria doctor", () => {
     const { stdout } = await doctor();
 
     expect(stdout).toContain("ok: gemini — logged in");
-    expect(stdout).not.toContain("claude");
+    expect(stdout).toContain("claude");
   });
 
   it.each(["codex", "gemini"])("warns that %s research caps are observed after provider events", async (provider) => {

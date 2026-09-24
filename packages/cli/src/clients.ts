@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import type { Settings } from "@theoria/core";
+import { configuredKeyEnvs, type Settings } from "@theoria/core";
 import {
   AgentSdkClient,
   CodexExecClient,
@@ -25,10 +25,7 @@ export function settingsFile(): string {
 
 /** The client a live run gets: every provider behind one router, the settings deciding which serves each role. */
 export function liveClient(settings: Settings, dataDir: string): ModelClient {
-  const apiKeyEnvs = [
-    ...Object.values(settings.roles ?? {}).flatMap((role) => role.apiKeyEnv === undefined ? [] : [role.apiKeyEnv]),
-    ...(settings.search?.provider === "brave" ? [settings.search.apiKeyEnv] : []),
-  ];
+  const apiKeyEnvs = configuredKeyEnvs(settings);
   return new RoleRouter(
     {
       claude: new AgentSdkClient({ ...LIMITS, apiKeyEnvs }),

@@ -11,7 +11,7 @@ import { BodyTooLargeError, json, readJson } from "./http.ts";
 import { OpenSchema, openCodes, type OpenTarget } from "./open.ts";
 import { reconstructedProgress } from "./progress.ts";
 import { reportHtml } from "./report-html.ts";
-import { serverStatus, statusWaiting } from "./status.ts";
+import { serverStatus } from "./status.ts";
 import { intakeResponse, type IntakeResponse } from "./intake-response.ts";
 import { settingsRoute, type DetectProviders } from "./settings-routes.ts";
 
@@ -81,6 +81,7 @@ export interface ServeOptions {
 
 export interface GuiServer {
   url: string;
+  instanceId: string;
   openUrl: (target?: OpenTarget) => string;
   close: () => Promise<void>;
   closed: Promise<void>;
@@ -91,6 +92,7 @@ const withReportHtml = (progress: RunProgress) => (progress.report ? { ...progre
 
 export async function serve(options: ServeOptions): Promise<GuiServer> {
   const token = randomBytes(24).toString("base64url");
+  const instanceId = randomBytes(24).toString("base64url");
   const session = randomBytes(24).toString("base64url");
   const pending = new Map<string, PendingConfirmation>();
   const decisions = new Map<string, PendingDecision>();
@@ -206,6 +208,11 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
 
       if (opens.redeem(request.method, url.pathname, response)) return;
 
+      if (request.method === "GET" && url.pathname === "/api/status" && !url.searchParams.has("token") && !request.headers.authorization && !request.headers.cookie) {
+        json(response, 200, { instanceId });
+        return;
+      }
+
       const cookies = (request.headers.cookie ?? "").split(";").map((cookie) => cookie.trim());
       const authorized = url.searchParams.get("token") === token
         || request.headers.authorization === `Bearer ${token}`
@@ -227,8 +234,9 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
         return;
       }
       if (request.method === "GET" && url.pathname === "/api/status") {
-        const waiting = statusWaiting(Boolean(activeRunId && decisions.has(activeRunId)), activeRunId ? pending.get(activeRunId)?.intake.proposal.questions.length : undefined);
-        json(response, 200, serverStatus(options.store, activeRunId, activeRunId ? progressByRun.get(activeRunId) : undefined, waiting));
+        const pendingQuestions = activeRunId ? pending.get(activeRunId)?.intake.proposal.questions.length : undefined;
+        const waiting = activeRunId && decisions.has(activeRunId) ? "card" : pendingQuestions === undefined ? null : pendingQuestions > 0 ? "clarify" : "plan";
+        json(response, 200, { instanceId, ...serverStatus(options.store, activeRunId, activeRunId ? progressByRun.get(activeRunId) : undefined, waiting) });
         return;
       }
 
@@ -336,7 +344,6 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
         const client = clientForRun();
         orphans.delete(runId);
         if (!options.store.getRun(runId)?.plan) {
-          // Parked at Clarify: there is no plan to resume from, as `resumeRun` would also find.
           options.store.finishRun(runId, { status: "failed" });
           json(response, 409, { error: "the run was interrupted at Clarify, before its plan was confirmed; it is marked failed" });
           return;
@@ -486,5 +493,5 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
   const address = server.address() as AddressInfo;
   origin = `http://127.0.0.1:${address.port}`;
   const opens = openCodes(origin, session);
-  return { url: `${origin}/?token=${token}`, openUrl: opens.mint, close, closed };
+  return { url: `${origin}/?token=${token}`, instanceId, openUrl: opens.mint, close, closed };
 }

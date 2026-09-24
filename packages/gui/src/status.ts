@@ -3,12 +3,6 @@ import type { RunProgress } from "@theoria/engine";
 
 export type StatusWaiting = "clarify" | "plan" | "card" | null;
 
-export function statusWaiting(card: boolean, pendingQuestions: number | undefined): StatusWaiting {
-  if (card) return "card";
-  if (pendingQuestions === undefined) return null;
-  return pendingQuestions > 0 ? "clarify" : "plan";
-}
-
 export function serverStatus(store: RunStore, activeRunId: string | undefined, progress: RunProgress | undefined, waiting: StatusWaiting) {
   const recent = store.listRuns().slice(-5).reverse().map((row) => ({
     id: row.id,

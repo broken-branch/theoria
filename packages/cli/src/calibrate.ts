@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { RunStore, TierSchema, type Mode, type Settings, type Tier } from "@theoria/core";
@@ -110,14 +110,15 @@ export async function calibrate(input: {
   signal: AbortSignal;
 }): Promise<void> {
   const briefs = readBriefs(input.briefsFile);
-  mkdirSync(input.outDir, { recursive: true });
+  mkdirSync(input.outDir, { recursive: true, mode: 0o700 });
   const jsonl = path.join(input.outDir, "calibration.jsonl");
   const flaggedJsonl = path.join(input.outDir, "flagged.jsonl");
   const completed = new Set((input.resume ? readRows(jsonl) : []).map((row) => stepKey(row.brief, row)));
   if (!input.resume) {
-    writeFileSync(jsonl, "");
-    writeFileSync(flaggedJsonl, "");
+    writeFileSync(jsonl, "", { mode: 0o600 });
+    writeFileSync(flaggedJsonl, "", { mode: 0o600 });
   }
+  for (const file of [jsonl, flaggedJsonl]) if (existsSync(file)) chmodSync(file, 0o600);
   const recordings = input.replayDir ? replayRecordings(input.replayDir) : undefined;
 
   for (const [briefIndex, brief] of briefs.entries()) {
@@ -140,9 +141,10 @@ export async function calibrate(input: {
           },
         );
         const reportPath = `brief-${String(briefIndex + 1).padStart(2, "0")}-step-${String(stepIndex + 1).padStart(2, "0")}.md`;
-        writeFileSync(path.join(input.outDir, reportPath), result.report);
+        writeFileSync(path.join(input.outDir, reportPath), result.report, { mode: 0o600 });
+        chmodSync(path.join(input.outDir, reportPath), 0o600);
         for (const { url, quote, nearest } of result.flaggedClaims) {
-          appendFileSync(flaggedJsonl, `${JSON.stringify({ reportPath, url, quote, nearest })}\n`);
+          appendFileSync(flaggedJsonl, `${JSON.stringify({ reportPath, url, quote, nearest })}\n`, { mode: 0o600 });
         }
         const row: CalibrationRow = {
           brief,
@@ -157,7 +159,7 @@ export async function calibrate(input: {
           reportPath,
           grade: "",
         };
-        appendFileSync(jsonl, `${JSON.stringify(row)}\n`);
+        appendFileSync(jsonl, `${JSON.stringify(row)}\n`, { mode: 0o600 });
       } finally {
         store.close();
         rmSync(temporary, { recursive: true, force: true });

@@ -14,4 +14,13 @@ describe("reportHtml", () => {
   it("shows HTML in the model's report as text", () => {
     expect(reportHtml("before <script>alert(1)</script> after")).not.toContain("<script>");
   });
+
+  it("renders unsafe Markdown URLs as text", () => {
+    for (const href of ["javascript:alert(1)", "JaVaScRiPt:alert(1)", "java&#x73;cript:alert(1)", "file:///etc/passwd"]) {
+      expect(reportHtml(`[x](${href})`)).not.toContain("<a ");
+      expect(reportHtml(`![x](${href})`)).not.toContain("<img ");
+    }
+    expect(reportHtml("[mail](mailto:a@example.com) ![chart](data:image/png;base64,AA==)")).toContain('href="mailto:a@example.com"');
+    expect(reportHtml("![chart](data:image/png;base64,AA==)")).toContain('src="data:image/png;base64,AA=="');
+  });
 });

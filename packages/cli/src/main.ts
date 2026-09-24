@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
+import { reusableServer, winnerAfterCollision } from "./discovery.ts";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -36,40 +37,6 @@ function openBrowser(url: string, app: boolean): void {
   if (process.env.THEORIA_NO_BROWSER === "1") return;
   const { file, args } = browserCommand(url, process.platform, app, dataDir());
   spawn(file, args, { stdio: "ignore" }).once("error", (error) => process.stderr.write(`theoria: ${file}: ${error.message}\n`));
-}
-
-async function reusableServer(file: string): Promise<string | undefined> {
-  try {
-    const saved = JSON.parse(await readFile(file, "utf8")) as { url?: unknown; pid?: unknown };
-    if (typeof saved.url !== "string") return undefined;
-    if (typeof saved.pid !== "number") return undefined;
-    try {
-      process.kill(saved.pid, 0);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ESRCH") return undefined;
-      if ((error as NodeJS.ErrnoException).code !== "EPERM") return undefined;
-    }
-    const status = new URL(saved.url);
-    const token = status.searchParams.get("token");
-    if (token === null) return undefined;
-    status.pathname = "/api/status";
-    const response = await fetch(status, { signal: AbortSignal.timeout(1_000) });
-    if (response.status !== 200) return undefined;
-    const current = (await response.json()) as { recent?: unknown; run?: { id?: unknown } | null };
-    if (!Array.isArray(current.recent)) return undefined;
-    const open = new URL("/api/open", saved.url);
-    const opened = await fetch(open, {
-      method: "POST",
-      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(typeof current.run?.id === "string" ? { run: current.run.id } : {}),
-      signal: AbortSignal.timeout(1_000),
-    });
-    if (opened.status !== 200) return undefined;
-    const result = (await opened.json()) as { url?: unknown };
-    return typeof result.url === "string" ? result.url : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 async function removeOwnDiscovery(file: string): Promise<void> {
@@ -151,7 +118,7 @@ async function main(argv: string[]): Promise<void> {
     }
     const store = new RunStore(path.join(dataDir(), "runs.sqlite"));
     const gui = await serve({ port, store, settingsFile: settingsFile(), clientForSettings: () => liveClient(readSettings(settingsFile()), dataDir()) });
-    const discovery = `${JSON.stringify({ url: gui.url, pid: process.pid, startedAt: Date.now() }, null, 2)}\n`;
+    const discovery = `${JSON.stringify({ url: gui.url, pid: process.pid, startedAt: Date.now(), instanceId: gui.instanceId }, null, 2)}\n`;
     try {
       while (true) {
         try {
@@ -159,7 +126,7 @@ async function main(argv: string[]): Promise<void> {
           break;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-          const winner = await reusableServer(discoveryFile);
+          const winner = await winnerAfterCollision(discoveryFile);
           if (winner) {
             process.stdout.write(`${winner}\n`);
             openBrowser(winner, values.app);

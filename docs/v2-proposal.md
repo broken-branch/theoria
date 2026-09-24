@@ -80,10 +80,10 @@ REVIEW → EXPORT
 | **Exhaustive** | 8 | 4 | 3 | 16 | 100 | 70 | 5M | Full report |
 
 - The tier is **proposed by the intake call** (which already exists — no separate difficulty classifier, no extra call), shown, and overridable. This replaces v1's classifier: same decision, zero cost, the user can correct it.
-- Ceilings are measured from real per-call usage (tokens and tool calls) and shown as a progress bar with an estimated cost. There is no dollar ceiling because there is no per-token billing: the app is subscription-only.
+- Ceilings are measured from real per-call usage (tokens and tool calls) and shown as a progress bar. The subscription-only cost rationale was superseded by 0031: a keyed OpenAI-compatible endpoint can bill per token. Tiers impose token allowances, not dollar caps; token counts are recorded, but this adapter's dollar cost is unknown.
 - The **novelty stop** is computed from the ledger, not from model confidence — it sidesteps "confidently wrong". This is the answer to "thorough without runaway".
 - **Escalation**: a sub-question with zero sources or a contradiction after two attempts is retried once at `effort: max`; anything still open becomes an *open question* in the report, not more research.
-- Hard cap on total tool calls per run = searches + fetches from the tier; the lead cannot raise it. (v1 lesson: the 44-subagent runaway; the cap is mechanical, not advisory.)
+- The total tool-call allowance is searches + fetches from the tier; the lead cannot raise it. Claude and OpenAI-compatible check before use. Codex observes a web search after it starts and stops on overage, so its cap can be exceeded by that search.
 - On Quick, exhausting an allowance writes up immediately with gaps as open questions. On the other tiers, the budget fork appears whenever an allowance is exhausted with questions open. The user may approve one more round, or—behind an explicit confirmation—run without token and tool-call limits until the questions are answered, novelty stops the run, they press Stop, or the 12-round sanity limit is reached.
 - **Every completed call logs tokens, cost estimate and wall-clock** from day one. Failed calls keep elapsed time and the error in events.
 
@@ -116,10 +116,10 @@ The dominant trust failure in deep-research agents is fabricated or dead citatio
 | Layer | Choice | Why |
 |---|---|---|
 | Language | TypeScript / Node 24, pnpm monorepo (`core`, `providers`, `engine`, `gui`, `cli`) | Shares tooling and reusable modules with viewport-qa; Node is cross-platform for free |
-| Model access | **Claude Agent SDK (TS)** on the Claude subscription — one `query()` per role, `WebSearch`/`WebFetch` allowed, JSON-schema structured output for every non-prose stage, event stream driving the GUI | Zero extra cost on the existing plan; built-in search/fetch; in-process hooks and abort |
+| Model access | **Claude Agent SDK (TS)** on the Claude subscription — one `query()` per role, `WebSearch` allowed and page fetches through Theoria's own guarded `fetch_page` tool (0025), JSON-schema structured output for every non-prose stage, event stream driving the GUI | Zero extra cost on the existing plan; built-in search/fetch; in-process hooks and abort |
 | No API, ever *(superseded by 0031)* | **Subscription only.** No API-key setting exists. The provider layer strips `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and equivalents from every child environment so a run can never bill a key by accident | Owner's rule. Personal-plan use of the Agent SDK is explicitly permitted. The only open question is *accounting*: in June 2026 Anthropic announced, then paused the same day, a move of SDK usage to a separate monthly SDK credit instead of the plan's normal limits. If that resumes, Theoria still works — its runs just count against that separate allowance. `ModelClient` lets any role be re-pointed at the codex (ChatGPT-subscription) adapter if that allowance ever proves too small |
 | Second provider | `codex exec --output-schema` adapter (subscription-backed) — the cross-vendor critic leg, and the escape hatch above | Same "spawn, read JSONL for usage, the answer from `--output-last-message`" adapter shape; critic off by default |
-| GUI | **Loopback web app** — Node serves `127.0.0.1`, random port, per-launch token, idle shutdown; `<data dir>/server.json` identifies the live server and its tokenised URL, whose `/api/status` route exposes its current and recent runs; `theoria open` reuses that server and opens the system browser on Linux, macOS and Windows; `--app` opens Playwright's Chromium (0020) | Exactly viewport-qa's server pattern |
+| GUI | **Loopback web app** — Node serves `127.0.0.1`, random port, per-launch token, idle shutdown; `<data dir>/server.json` identifies the live server and its tokenised URL, whose `/api/status` route exposes its current and recent runs; `theoria open` reuses that server and opens the system browser on Linux, macOS and Windows; `--app` uses Omarchy's webapp launcher there and Playwright's Chromium elsewhere (0020) | Exactly viewport-qa's server pattern |
 | Progress | SSE from the same process | Long runs need streamed events; v1's stderr surface cannot drive a GUI |
 | Storage | SQLite per install; one row set per run: brief, audience, plan, scope, research summary, verification, events, usage, claim notes, the decision record, stakes | v1's migration/transaction idiom carries over; a run whose process died resumes from the last stage on its row (THEO-34) |
 | PDF | Playwright's Chromium (`playwright install chromium`), `page.pdf()` on the report HTML with print CSS, written to the typed path | The same renderer as the Review screen; the PDF's Markdown is the human export's (appendix filtered by the review's exclusions, plus Notes) |
@@ -155,7 +155,7 @@ No new standard: the value is the claim → source → verification triple plus 
 **As principles:**
 - Fail-closed, no self-approval: the writer never grades itself; acceptance comes from the tool verifier and (decision mode) a fresh-context critic.
 - A distinct evidence-gathering step with tools **on by default** — v1's only real evidence came from the one tier where web tools were granted.
-- Hard, mechanical caps on concurrent provider calls and total tool calls.
+- Mechanical caps on concurrent provider calls; tool-call allowances follow each provider's enforcement point, including Codex's after-start observation.
 - Summarise between stages; never inline all priors (v1's `E2BIG`).
 - Log tokens and wall-clock per call from the first commit.
 - Pre-registered evaluation before adopting a change to the engine — as a script and a fixture set, not a driver code path.

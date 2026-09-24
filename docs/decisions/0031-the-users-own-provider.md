@@ -7,10 +7,10 @@ policy.
 
 **Decision.** A provider is a user choice, per role, in `settings.json`. Theoria ships with four:
 
-- `claude` — the Claude Agent SDK on a Claude subscription. The default, `claude-opus-5`, unchanged.
+- `claude` — the Claude Agent SDK on a Claude subscription. The default, `claude-opus-5`, unchanged (now `claude-opus-5-5`, THEO-70).
 - `codex` — `codex exec` on a ChatGPT subscription (0018), unchanged.
 - `gemini` — the `gemini` CLI on a Google subscription: the same exec shape as `codex`, structured output by
-  JSON schema, no web tools.
+  JSON schema, no web tools (search since THEO-65; fetch denied since THEO-79).
 - `openai-compatible` — one HTTP adapter for every OpenAI-compatible endpoint: OpenAI, OpenRouter, a local
   Ollama or llama.cpp server. The role names `baseUrl`, `model` and, when the endpoint needs one, `apiKeyEnv`.
 
@@ -28,7 +28,7 @@ shape, and the fourth is one HTTP call.
 
 **Consequence.** `doctor` checks only the providers the settings actually name, and says what is missing for each.
 Cost logging is unchanged and now matters more: an `openai-compatible` role can cost real money, so its rows carry
-the endpoint's own usage numbers and the run's cost estimate is no longer always zero-risk. `README.md` is the
+the endpoint's own usage numbers and the run's cost estimate is no longer always zero-risk. The adapter records the endpoint's token counts; its dollar cost is unknown (logged as 0) because Theoria keeps no price table, and the README says so. `README.md` is the
 user's document and says this plainly; the proposal's §7 and §9 keep the old rules as history with a pointer here.
 
 **Amended 2026-09-22 (THEO-55 #123, THEO-56 #124, THEO-57 #126, after three independent reviews).** What the
@@ -64,3 +64,4 @@ so the cap and the ceiling hold after the fact.
 Amended by THEO-70 (#152, 2026-09-23): the default model is `claude-opus-5-5` for Claude and `gpt-6-luna` for codex; gemini is unchanged.
 Amended by THEO-76 (#164, 2026-09-23): every provider's model list starts with its adapter default and falls back to it when the catalogue is unavailable; a saved model stays selectable when discovery no longer lists it; an OpenAI-compatible endpoint without a catalogue takes the model as text.
 Amended by THEO-75 (#163, 2026-09-23): children also lose `ANTHROPIC_BASE_URL`, `OPENAI_BASE_URL` and `CLAUDE_CODE_USE_VERTEX`/`_BEDROCK`/`_FOUNDRY`; run data is created 0700 (directory) and 0600 (database).
+Amended by THEO-79 (#171, 2026-09-24): Gemini researches with `google_web_search` only; `web_fetch` is denied in the policy file and the hook, because the CLI fetches on its own, unpinned and uncapped. Claude's fetch is Theoria's `fetch_page` tool (0025). Codex and Gemini answers are read under byte caps.

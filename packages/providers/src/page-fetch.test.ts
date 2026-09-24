@@ -67,6 +67,27 @@ it("sends the installed package version as User-Agent", async () => {
   expect(agent).toContain(`Theoria/${version}`);
 });
 
+it("removes script, style and noscript contents before extracting page text", async () => {
+  const html = '<script>script-only quote</script><style>style-only quote</style><noscript>noscript-only quote</noscript><article>visible quote</article>';
+  const text = await fetchPage("https://1.1.1.1/", async () => new Response(html), new AbortController().signal, 1000);
+  expect(text).toBe("visible quote");
+});
+
+it("refuses a redirect to loopback before the transport sees it", async () => {
+  const seen: string[] = [];
+  const fetcher: typeof fetch = (input, init) => publicFetch(input, init, async (target) => {
+    seen.push(target.href);
+    return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/private" } });
+  });
+  await expect(fetchPage("https://1.1.1.1/", fetcher, new AbortController().signal, 1000)).rejects.toThrow("private or loopback");
+  expect(seen).toEqual(["https://1.1.1.1/"]);
+});
+
+it("rejects a page one byte over the response cap", async () => {
+  await expect(fetchPage("https://1.1.1.1/", async () => new Response("x".repeat(2 * 1024 * 1024 + 1)), new AbortController().signal, 1000))
+    .rejects.toThrow("response exceeds 2097152 bytes");
+});
+
 it("follows a short HTML meta refresh to the quoted post", async () => {
   requests = [];
   const text = await fetchPage("https://1.1.1.1/latest", pinnedLocalFetcher, new AbortController().signal, 1000);

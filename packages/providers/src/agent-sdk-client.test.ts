@@ -3,7 +3,7 @@ import type { Options } from "@anthropic-ai/claude-agent-sdk";
 import type { ModelEvent, Usage } from "@theoria/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { z } from "zod";
-import { AgentSdkClient, type AgentSdkClientOptions } from "./agent-sdk-client.ts";
+import { AgentSdkClient, MAX_FETCH_TEXT_CHARS, type AgentSdkClientOptions } from "./agent-sdk-client.ts";
 import { ModelCallAbortedError } from "./call-guard.ts";
 
 // Stands in for the model process: records what the SDK would launch, then runs a small script instead.
@@ -45,6 +45,28 @@ function client(overrides: Partial<AgentSdkClientOptions> = {}) {
   return new AgentSdkClient({ inactivityTimeoutMs: 10_000, hardTimeoutMs: 10_000, ...overrides });
 }
 
+async function callFetchPage(options: Options, url: string) {
+  const server = options.mcpServers?.theoria;
+  if (!server || !("instance" in server)) throw new Error("theoria MCP server is missing");
+  let resolveResult!: (value: unknown) => void;
+  const result = new Promise<unknown>((resolve) => { resolveResult = resolve; });
+  const transport: Parameters<typeof server.instance.connect>[0] = {
+    start: async () => {},
+    close: async () => {},
+    send: async (message) => { if ("id" in message && message.id === 2) resolveResult(message); },
+  };
+  await server.instance.connect(transport);
+  try {
+    const deliver = (message: Parameters<NonNullable<typeof transport.onmessage>>[0]) => transport.onmessage?.(message);
+    deliver({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } } });
+    deliver({ jsonrpc: "2.0", method: "notifications/initialized" });
+    deliver({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "fetch_page", arguments: { url } } });
+    return await result;
+  } finally {
+    await server.instance.close();
+  }
+}
+
 const request = {
   role: "writer" as const,
   system: "sys",
@@ -60,6 +82,39 @@ afterEach(() => {
 });
 
 describe("AgentSdkClient", () => {
+  it("rejects a fetch_page redirect to loopback before transport reaches it", async () => {
+    const stub = stubSpawn(EXITS_AT_ONCE);
+    let sdkOptions: Options | undefined;
+    const seen: string[] = [];
+    await expect(client({
+      spawnClaudeCodeProcess: stub.spawnClaudeCodeProcess,
+      observeOptions: options => { sdkOptions = options; },
+      fetchTransport: async (url) => {
+        seen.push(url.href);
+        return new Response(null, { status: 302, headers: { location: "http://127.0.0.1/private" } });
+      },
+    }).complete({ ...request, tools: ["WebFetch"] })).rejects.toThrow();
+    if (!sdkOptions) throw new Error("SDK options are missing");
+    await expect(callFetchPage(sdkOptions, "https://1.1.1.1/")).resolves.toMatchObject({
+      result: { isError: true, content: [{ text: expect.stringContaining("private or loopback") }] },
+    });
+    expect(seen).toEqual(["https://1.1.1.1/"]);
+  });
+
+  it("caps text returned by fetch_page at 100,000 characters", async () => {
+    const stub = stubSpawn(EXITS_AT_ONCE);
+    let sdkOptions: Options | undefined;
+    await expect(client({
+      spawnClaudeCodeProcess: stub.spawnClaudeCodeProcess,
+      observeOptions: options => { sdkOptions = options; },
+      fetchTransport: async () => new Response(`<article>${"x".repeat(MAX_FETCH_TEXT_CHARS + 1)}</article>`),
+    }).complete({ ...request, tools: ["WebFetch"] })).rejects.toThrow();
+    if (!sdkOptions) throw new Error("SDK options are missing");
+    await expect(callFetchPage(sdkOptions, "https://1.1.1.1/")).resolves.toMatchObject({
+      result: { content: [{ text: "x".repeat(MAX_FETCH_TEXT_CHARS) }] },
+    });
+  });
+
   it.each(["http://127.0.0.1/", "http://10.1.2.3/"])("denies model-chosen WebFetch target %s", async (url) => {
     const stub = stubSpawn(EXITS_AT_ONCE);
     let sdkOptions: Options | undefined;
@@ -70,6 +125,19 @@ describe("AgentSdkClient", () => {
     await expect(hook?.(input, "unsafe", { signal: request.signal })).resolves.toMatchObject({
       hookSpecificOutput: { permissionDecision: "deny" },
     });
+  });
+  it("counts the in-process fetch tool as WebFetch and applies the tool cap", async () => {
+    const stub = stubSpawn(EXITS_AT_ONCE);
+    let sdkOptions: Options | undefined;
+    const events: ModelEvent[] = [];
+    const c = client({ spawnClaudeCodeProcess: stub.spawnClaudeCodeProcess, observeOptions: options => { sdkOptions = options; } });
+    c.events.on("event", event => events.push(event));
+    await expect(c.complete({ ...request, tools: ["WebFetch"], canUseTool: () => events.some(event => event.type === "call.tool") ? "tool_cap" : "allow" })).rejects.toThrow();
+    const hook = sdkOptions?.hooks?.PreToolUse?.[0]?.hooks[0];
+    const input = { hook_event_name: "PreToolUse", tool_name: "mcp__theoria__fetch_page", tool_input: { url: "https://1.1.1.1/" } } as Parameters<NonNullable<typeof hook>>[0];
+    await expect(hook?.(input, "fetch-1", { signal: request.signal })).resolves.toEqual({});
+    await expect(hook?.(input, "fetch-2", { signal: request.signal })).resolves.toMatchObject({ hookSpecificOutput: { permissionDecision: "deny" } });
+    expect(events.filter(event => event.type === "call.tool")).toMatchObject([{ tool: "WebFetch", detail: "https://1.1.1.1/" }]);
   });
   it("strips every API-key variable from the model process environment", async () => {
     process.env.ANTHROPIC_API_KEY = "sk-ant-parent";
@@ -132,11 +200,13 @@ describe("AgentSdkClient", () => {
     await expect(
       c.complete({ ...request, tools: ["WebSearch", "WebFetch"], canUseTool: () => admitted++ < 1 ? "allow" : "tool_cap" }),
     ).rejects.toThrow();
-    expect(on.seen.args[on.seen.args.indexOf("--tools") + 1]).toBe("WebSearch,WebFetch");
-    expect(on.seen.args[on.seen.args.indexOf("--allowedTools") + 1]).toBe("WebSearch,WebFetch");
+    expect(on.seen.args[on.seen.args.indexOf("--tools") + 1]).toBe("WebSearch");
+    expect(on.seen.args[on.seen.args.indexOf("--allowedTools") + 1]).toBe("WebSearch,mcp__theoria__fetch_page");
+    expect(on.seen.args[on.seen.args.indexOf("--disallowedTools") + 1]).toBe("WebFetch");
+    expect(sdkOptions?.mcpServers?.theoria).toBeDefined();
 
     const hook = sdkOptions?.hooks?.PreToolUse?.[0]?.hooks[0];
-    expect(sdkOptions?.hooks?.PreToolUse?.[0]?.matcher).toBe("WebSearch|WebFetch");
+    expect(sdkOptions?.hooks?.PreToolUse?.[0]?.matcher).toBe("WebSearch|mcp__theoria__fetch_page|WebFetch");
     expect(hook).toBeDefined();
     const input = { hook_event_name: "PreToolUse", tool_name: "WebSearch" } as Parameters<NonNullable<typeof hook>>[0];
     await expect(hook?.(input, "tool-1", { signal: request.signal })).resolves.toEqual({});

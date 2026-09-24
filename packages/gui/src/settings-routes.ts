@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { readSettings, writeSettings, SettingsSchema } from "@theoria/core";
+import { configuredKeyEnvs, readSettings, writeSettings, SettingsSchema } from "@theoria/core";
 import { checkSearch, compatibleModels, providerModels, providerStatus, PROVIDER_DEFAULTS, type ProviderCheck } from "@theoria/providers";
 import { json, readJson } from "./http.ts";
 
@@ -68,7 +68,7 @@ export async function settingsRoute(
     }
 
     const current = readSettings(settingsFile);
-    const apiKeyEnvs = [...Object.values(current.roles ?? {}).flatMap((role) => role.apiKeyEnv ? [role.apiKeyEnv] : []), ...(current.search?.provider === "brave" ? [current.search.apiKeyEnv] : [])];
+    const apiKeyEnvs = configuredKeyEnvs(current);
     json(response, 200, { providers: [...(await providerChecks(apiKeyEnvs)).map((check) => ({ ...check, defaultModel: PROVIDER_DEFAULTS[check.name as keyof typeof PROVIDER_DEFAULTS] })), { name: "openai-compatible", ok: false, models: [], fix: "Enter a base URL to list models" }] });
     return true;
   }

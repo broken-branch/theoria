@@ -3,7 +3,7 @@
 # uploads. Not built in CI; published by hand after a release.
 pkgname=nodejs-theoria
 _npmname=theoria
-pkgver=2.3.0
+pkgver=2.3.1
 pkgrel=1
 pkgdesc="Local-first research and decision runs on the AI you already have — Claude, ChatGPT, Gemini, any OpenAI-compatible endpoint or a local model: a brief in, a cited, verified report out."
 arch=('any')

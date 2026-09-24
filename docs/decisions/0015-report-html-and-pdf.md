@@ -15,3 +15,4 @@ browser, and model output kept inert on the loopback page.
 
 **Consequence.** `playwright` is a dependency of `packages/gui`; M5's packaging must ship or install the
 browser. Cross-platform launch of the GUI is packaging's too (M2 audit R10).
+Amended by THEO-80 (#172, 2026-09-24): the Markdown renderer keeps only `http`, `https` and `mailto` links and `http(s)`/`data:image` images; any other scheme renders as text, so a model-written `javascript:` link cannot run in the app's origin. The PDF is chmodded 0600 after Playwright writes it.

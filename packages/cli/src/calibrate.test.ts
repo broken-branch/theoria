@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
@@ -59,6 +59,10 @@ it("writes every flagged claim to flagged.jsonl (fails if the append is removed)
       quote: "Local calibration evidence supports this expected result.",
       nearest: "local calibration evidence supports this actual result.",
     })));
+    expect(statSync(out).mode & 0o777).toBe(0o700);
+    for (const file of ["calibration.jsonl", "flagged.jsonl", "brief-01-step-01.md"]) {
+      expect(statSync(path.join(out, file)).mode & 0o777).toBe(0o600);
+    }
   } finally {
     pages.closeAllConnections();
     await new Promise<void>((resolve, reject) => pages.close((error) => error ? reject(error) : resolve()));

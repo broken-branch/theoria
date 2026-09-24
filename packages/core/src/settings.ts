@@ -81,6 +81,11 @@ export const SettingsSchema = z
 export type Settings = z.infer<typeof SettingsSchema>;
 export class InvalidSettingsFileError extends Error {}
 
+export function configuredKeyEnvs(settings: Settings): string[] {
+  return [...Object.values(settings.roles ?? {}).flatMap((role) => role.apiKeyEnv ? [role.apiKeyEnv] : []),
+    ...(settings.search?.provider === "brave" ? [settings.search.apiKeyEnv] : [])];
+}
+
 /** A missing file means default settings; an invalid file is the user's error. */
 export function readSettings(file: string): Settings {
   let text: string;
