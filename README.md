@@ -3,6 +3,15 @@
 A local-first research and decision app. Give it a brief, answer at most four questions, confirm the plan and
 budget, and it runs on its own to a cited, verified report — a *decision* record or a *research* report — that you
 review in a loopback web page and export for a person (TXT, Markdown, PDF) or for an AI (a JSON bundle).
+Here, “verified” means a quote occurs in fetched source text after normalization. Missing quotes are flagged
+and kept at reduced confidence; claims with unreachable sources are dropped. In decision mode above Quick,
+a model critic challenges the recommendation's support, and the lead answers from the claims or concedes.
+Neither check guarantees that a source is true or that its quote supports the report's conclusion.
+
+Research budget enforcement depends on the provider: Claude and OpenAI-compatible check before each web tool;
+Gemini checks searches before they run but tokens only when final stats arrive; Codex stops after a tool overage
+and has an approximate token ceiling. OpenAI-compatible dollar cost is unknown, even when the estimate is zero.
+See [Settings](#settings) for the provider limits.
 
 Contributing? See [CONTRIBUTING.md](CONTRIBUTING.md). To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -75,6 +84,13 @@ whole directory, settings included). A run whose server or CLI died mid-way keep
 it at the top of New run with *Resume* and *Discard*, and `theoria resume <id>` does the same headlessly. Resume
 picks up from the last saved stage — research is done again from the saved scope when it had not finished — and a
 run interrupted before its plan was confirmed is marked failed.
+
+## Architecture reading route
+
+1. [Provider boundary](docs/decisions/0002-model-client-and-agent-sdk-adapter.md) and [provider choices and limits](docs/decisions/0031-the-users-own-provider.md): model calls share one interface.
+2. [Persisted stages](docs/decisions/0005-run-state-on-the-runs-row.md) and [resume](docs/decisions/0026-resume-from-the-row.md): unfinished research restarts from saved scope because the in-flight ledger is not persisted.
+3. [Quote verification](docs/decisions/0008-verifier-is-a-tool.md) and [critic review](docs/decisions/0017-critic-and-decision-cards.md): source-text checks and objections to the written decision.
+4. [Budget decisions](docs/decisions/0013-decision-card-budget-fork.md) and [current tiers](docs/decisions/0030-four-tiers.md): when a run asks to continue or writes up its gaps.
 
 ## Settings
 
