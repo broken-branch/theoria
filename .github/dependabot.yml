@@ -16,3 +16,8 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        update-types: ["minor", "patch"]
+    # Major bumps are a product decision (TypeScript 7 broke the grouped PR on 12-11).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
