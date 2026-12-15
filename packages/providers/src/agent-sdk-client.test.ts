@@ -17,6 +17,15 @@ function stubSpawn(script: string) {
   return { seen, spawnClaudeCodeProcess };
 }
 
+// Since 0.3.340 the SDK hands every valued CLI flag over as one `--name=value` argument (it used to be `--name`, `value`).
+// Reads that form only; undefined when the flag is missing, and a flag given twice is an error, not a pick.
+function flag(args: readonly string[], name: string): string | undefined {
+  const values = args.filter((arg) => arg.startsWith(`${name}=`)).map((arg) => arg.slice(name.length + 1));
+  if (args.includes(name)) throw new Error(`${name} passed as a separate argument: ${JSON.stringify(args)}`);
+  if (values.length > 1) throw new Error(`${name} passed ${values.length} times: ${JSON.stringify(args)}`);
+  return values[0];
+}
+
 const EXITS_AT_ONCE = "process.exit(3)";
 const WRITES_ASSISTANT_USAGE = `process.stdout.write(${JSON.stringify(`${JSON.stringify({
   type: "assistant",
@@ -167,24 +176,25 @@ describe("AgentSdkClient", () => {
     ).rejects.toThrow();
 
     const args = stub.seen.args;
-    expect(args.slice(args.indexOf("--model"), args.indexOf("--model") + 2)).toEqual(["--model", "claude-opus-5-5"]);
-    expect(args.slice(args.indexOf("--effort"), args.indexOf("--effort") + 2)).toEqual(["--effort", "max"]);
-    expect(JSON.parse(args[args.indexOf("--json-schema") + 1] ?? "null")).toMatchObject({
+    expect(flag(args, "--model")).toBe("claude-opus-5-5");
+    expect(flag(args, "--effort")).toBe("max");
+    expect(JSON.parse(flag(args, "--json-schema") ?? "null")).toMatchObject({
       type: "object",
       properties: { answer: { type: "string" } },
     });
 
     const overridden = stubSpawn(EXITS_AT_ONCE);
     await expect(client({ spawnClaudeCodeProcess: overridden.spawnClaudeCodeProcess }).complete({ ...request, model: "claude-test" })).rejects.toThrow();
-    expect(overridden.seen.args[overridden.seen.args.indexOf("--model") + 1]).toBe("claude-test");
+    expect(flag(overridden.seen.args, "--model")).toBe("claude-test");
+    expect(flag(overridden.seen.args, "--effort")).toBe("high");
+    expect(flag(overridden.seen.args, "--json-schema")).toBeUndefined();
   });
 
   it("allows requested web tools and reports the gate's cap or spend reason when denying the next use", async () => {
     const off = stubSpawn(EXITS_AT_ONCE);
     await expect(client({ spawnClaudeCodeProcess: off.spawnClaudeCodeProcess }).complete(request)).rejects.toThrow();
-    expect(off.seen.args).toContain("--tools");
-    expect(off.seen.args[off.seen.args.indexOf("--tools") + 1]).toBe("");
-    expect(off.seen.args).not.toContain("--allowedTools");
+    expect(flag(off.seen.args, "--tools")).toBe("");
+    expect(flag(off.seen.args, "--allowedTools")).toBeUndefined();
 
     const on = stubSpawn(EXITS_AT_ONCE);
     let sdkOptions: Options | undefined;
@@ -200,9 +210,9 @@ describe("AgentSdkClient", () => {
     await expect(
       c.complete({ ...request, tools: ["WebSearch", "WebFetch"], canUseTool: () => admitted++ < 1 ? "allow" : "tool_cap" }),
     ).rejects.toThrow();
-    expect(on.seen.args[on.seen.args.indexOf("--tools") + 1]).toBe("WebSearch");
-    expect(on.seen.args[on.seen.args.indexOf("--allowedTools") + 1]).toBe("WebSearch,mcp__theoria__fetch_page");
-    expect(on.seen.args[on.seen.args.indexOf("--disallowedTools") + 1]).toBe("WebFetch");
+    expect(flag(on.seen.args, "--tools")).toBe("WebSearch");
+    expect(flag(on.seen.args, "--allowedTools")).toBe("WebSearch,mcp__theoria__fetch_page");
+    expect(flag(on.seen.args, "--disallowedTools")).toBe("WebFetch");
     expect(sdkOptions?.mcpServers?.theoria).toBeDefined();
 
     const hook = sdkOptions?.hooks?.PreToolUse?.[0]?.hooks[0];

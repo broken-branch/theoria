@@ -105,6 +105,8 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
   let activeRun: symbol | undefined;
   let activeRunId: string | undefined;
   let activeExecution: Promise<unknown> | undefined;
+  // A request still being answered (a slow URL brief, an export) is activity: the idle clock starts when it ends.
+  let requestsInFlight = 0;
   let resolveClosed!: () => void;
   let origin = "";
   const closed = new Promise<void>((resolve) => {
@@ -198,6 +200,11 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
   };
 
   const server = createServer(async (request, response) => {
+    requestsInFlight++;
+    response.once("close", () => {
+      requestsInFlight--;
+      refreshIdle();
+    });
     refreshIdle();
     try {
       const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -458,7 +465,7 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
 
   function refreshIdle(): void {
     if (idleTimer) clearTimeout(idleTimer);
-    if (closing || streams.size > 0 || activeExecution) return;
+    if (closing || streams.size > 0 || activeExecution || requestsInFlight > 0) return;
     idleTimer = setTimeout(() => {
       void close();
     }, options.idleMs ?? IDLE_MS);

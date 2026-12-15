@@ -209,19 +209,26 @@ const PriorClaimRowSchema = z.object({
 export type PriorClaimRow = z.infer<typeof PriorClaimRowSchema>;
 
 export class RunStore {
+  static readonly MEMORY = ":memory:";
   readonly #db: DatabaseSync;
 
-  /** Opens (creating the directory and file if absent) and migrates. Reopening an existing file is the resume path. */
+  /**
+   * Opens (creating the directory and file if absent) and migrates. Reopening an existing file is the resume path.
+   * `RunStore.MEMORY` opens a private store that never touches the disk and is gone at `close()`: for runs nothing
+   * reads back, such as calibration steps.
+   */
   constructor(file: string) {
-    const directory = path.dirname(file);
-    mkdirSync(directory, { recursive: true, mode: 0o700 });
-    if ((statSync(directory).mode & 0o777) !== 0o700) chmodSync(directory, 0o700);
-    try {
-      closeSync(openSync(file, constants.O_CREAT | constants.O_EXCL | constants.O_RDWR, 0o600));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    if (file !== RunStore.MEMORY) {
+      const directory = path.dirname(file);
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      if ((statSync(directory).mode & 0o777) !== 0o700) chmodSync(directory, 0o700);
+      try {
+        closeSync(openSync(file, constants.O_CREAT | constants.O_EXCL | constants.O_RDWR, 0o600));
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      chmodSync(file, 0o600);
     }
-    chmodSync(file, 0o600);
     this.#db = new DatabaseSync(file);
     // Connection posture is set once, before migrations, so every statement runs under it. `PRAGMA synchronous`
     // is illegal inside a transaction, which is why it is not part of a migration.

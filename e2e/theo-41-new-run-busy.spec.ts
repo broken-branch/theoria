@@ -51,3 +51,34 @@ test("Continue stays busy while intake is running, then Clarify appears", async 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Continue starts intake even when the page's scripts arrive late", async ({ page }) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "theoria-late-script-e2e-"));
+  const store = new RunStore(path.join(dir, "runs.sqlite"));
+  const gui = await serve({ port: 0, store, client: new ReplayModelClient([]) });
+  let intakeRequests = 0;
+
+  try {
+    // A slow machine, made deterministic: one of app.js's modules takes a second to arrive.
+    await page.route("**/running.js", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await route.continue();
+    });
+    await page.route("**/api/runs", async (route) => {
+      intakeRequests++;
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "held by the test" }) });
+    });
+    await open(page, gui);
+    await page.getByLabel("Brief").fill("Compare two approaches.");
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    // The click reached the intake handler: no native submit reloaded the page with the brief in the query string.
+    await expect(page.locator("#error")).toHaveText("held by the test");
+    expect(intakeRequests).toBe(1);
+    expect(new URL(page.url()).searchParams.has("brief")).toBe(false);
+  } finally {
+    await gui.close();
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

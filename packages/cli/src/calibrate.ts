@@ -1,5 +1,4 @@
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { RunStore, TierSchema, type Mode, type Settings, type Tier } from "@theoria/core";
 import { headlessAnswer, runBrief, TIERS, type TierKnobs } from "@theoria/engine";
@@ -126,8 +125,9 @@ export async function calibrate(input: {
       if (completed.has(stepKey(brief, knobs))) continue;
       const tier = tierFor(knobs);
       const client: ModelClient = recordings ? new ReplayModelClient(recordings) : liveClient(input.settings, dataDir());
-      const temporary = mkdtempSync(path.join(os.tmpdir(), "theoria-calibration-"));
-      const store = new RunStore(path.join(temporary, "run.sqlite"));
+      // Each step's run is thrown away once its row is written: an in-memory store spares it the files and fsyncs
+      // of a durable one, which made a step's wall clock (and its row's wallClockMs) depend on the disk.
+      const store = new RunStore(RunStore.MEMORY);
       const started = Date.now();
       try {
         const result = await runBrief(
@@ -162,7 +162,6 @@ export async function calibrate(input: {
         appendFileSync(jsonl, `${JSON.stringify(row)}\n`, { mode: 0o600 });
       } finally {
         store.close();
-        rmSync(temporary, { recursive: true, force: true });
       }
     }
   }

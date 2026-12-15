@@ -68,6 +68,8 @@ test("Run until finished confirms, Back restores, and Yes shows no limit; answer
     await expect(page.locator("#tokens")).toHaveText("no limit");
     await expect(page.locator("#spend-bar")).toBeHidden();
     await page.getByRole("button", { name: "Stop and write up what we have" }).click();
+    // The click returns before the server has the stop: release the lead only once the page shows it was taken.
+    await expect(page.getByRole("button", { name: "Writing up after this round…" })).toBeDisabled();
     releaseSecondLead();
     await expect(page.getByRole("heading", { name: "Research complete" })).toBeVisible();
     expect(store.listRuns()[0]?.research).toMatchObject({ stopReason: "stopped", rounds: expect.any(Array) });
