@@ -30,8 +30,8 @@ function stub(name: string, exit: number): void {
 }
 
 async function doctor(extraEnv: NodeJS.ProcessEnv = {}) {
-  // Only the stubs and the shell: a real `claude` on the host must not answer for the stub.
-  const env = { ...process.env, HOME: home, THEORIA_HOME: home, PATH: `${bin}:/usr/bin:/bin`, PLAYWRIGHT_BROWSERS_PATH: browsers, ...extraEnv };
+  // Only the stubs: a real `claude` or `codex` on the host (often in /usr/bin) must not answer for, or instead of, the stub.
+  const env = { ...process.env, HOME: home, THEORIA_HOME: home, PATH: bin, PLAYWRIGHT_BROWSERS_PATH: browsers, ...extraEnv };
   try {
     const { stdout } = await promisify(execFile)(process.execPath, [MAIN, "doctor"], { env });
     return { code: 0, stdout };

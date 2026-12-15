@@ -87,7 +87,9 @@ function claim(path: string, quote = "the quoted span is here", confidence = 0.8
   };
 }
 
-const options = () => ({ signal: new AbortController().signal, timeoutMs: 25, fetch: globalThis.fetch });
+// A page on this loopback server is fetched well inside two seconds even on a loaded runner; 25 ms was not, and a cold
+// first fetch then read as "unreachable". Only the timeout test below asks for a deadline shorter than its page.
+const options = (timeoutMs = 2_000) => ({ signal: new AbortController().signal, timeoutMs, fetch: globalThis.fetch });
 
 describe("verifyClaims", () => {
   it("marks a claim verified when its exact quote is present after tags and whitespace are normalised", async () => {
@@ -168,7 +170,8 @@ describe("verifyClaims", () => {
   });
 
   it("drops a claim whose page exceeds the timeout", async () => {
-    const result = await verifyClaims([claim("/slow")], options());
+    // /slow answers after 100 ms.
+    const result = await verifyClaims([claim("/slow")], options(25));
     expect(result.dropped[0]?.verification).toBe("unreachable");
   });
 
@@ -202,7 +205,8 @@ describe("verifyClaims", () => {
     maxActiveRequests = 0;
     await verifyClaims(
       Array.from({ length: 7 }, (_, index) => claim(`/concurrency/${index}`)),
-      { signal: new AbortController().signal, timeoutMs: 100, fetch: globalThis.fetch },
+      // No fetch may time out here: an aborted one frees a slot while the server still counts it in flight.
+      options(),
     );
     expect(maxActiveRequests).toBe(6);
   });

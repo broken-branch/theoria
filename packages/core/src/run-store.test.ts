@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -30,6 +30,23 @@ describe("RunStore", () => {
     expect(statSync(data).mode & 0o777).toBe(0o700);
     expect(statSync(path.join(data, "runs.sqlite")).mode & 0o777).toBe(0o600);
     store.close();
+  });
+  it("opens an in-memory store that migrates, keeps rows until close, and creates no file", () => {
+    const cwd = process.cwd();
+    process.chdir(dir);
+    try {
+      const store = new RunStore(RunStore.MEMORY);
+      const run = store.createRun({ brief: "b", mode: "research", tier: "quick" });
+      expect(store.getRun(run.id)).toMatchObject({ id: run.id, status: "running" });
+      expect(store.listRuns()).toHaveLength(1);
+      store.close();
+      expect(readdirSync(dir)).toEqual([]);
+      const fresh = new RunStore(RunStore.MEMORY);
+      expect(fresh.listRuns()).toEqual([]);
+      fresh.close();
+    } finally {
+      process.chdir(cwd);
+    }
   });
   it("writes one calls row per finished call with role, tokens, cost and wall-clock", () => {
     const store = new RunStore(file);

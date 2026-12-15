@@ -55,6 +55,9 @@ test("screen 4 shows progress and drives pause, resume, and stop through to a re
 
     await expect(page.getByRole("heading", { name: "Research round 1" })).toBeVisible();
     await page.getByRole("button", { name: "Pause", exact: true }).click();
+    // The click returns once the browser has dispatched it, not once the server holds the pause: release the round
+    // only after the page shows the server's answer, or round 1 can end before the pause arrives.
+    await expect(page.getByRole("button", { name: "Resume", exact: true })).toBeVisible();
     releaseRoundOne();
     await expect(page.getByText("Round 1: 100% novel")).toBeVisible();
     await expect(page.getByText("Sufficient", { exact: true })).toHaveCount(2);
@@ -66,12 +69,18 @@ test("screen 4 shows progress and drives pause, resume, and stop through to a re
     await page.getByRole("button", { name: "Resume", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Research round 2" })).toBeVisible();
     await page.getByRole("button", { name: "Stop and write up what we have" }).click();
+    // Same for stop: the lead is released only once the server has taken it, so the run cannot pass round 2's end first.
+    await expect(page.getByRole("button", { name: "Writing up after this round…" })).toBeDisabled();
     releaseRoundTwoLead();
 
     await expect(page.getByRole("heading", { name: "Research complete" })).toBeVisible();
     await expect(page.locator("#report-body")).toContainText("Research report");
     await expect.poll(() => store.listRuns()[0]?.research?.stopReason).toBe("stopped");
   } finally {
+    // A failed step above must not leave the run parked on a gate: close() waits for it, which turned any failure
+    // here into a bare 30 s test timeout instead of the step that failed.
+    releaseRoundOne();
+    releaseRoundTwoLead();
     await gui.close();
     store.close();
     rmSync(dir, { recursive: true, force: true });

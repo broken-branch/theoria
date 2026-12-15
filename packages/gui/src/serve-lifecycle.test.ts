@@ -53,6 +53,21 @@ describe("serve lifecycle", () => {
     runStore.close();
   });
 
+  it("does not stop for idleness while a request is still being answered", async () => {
+    const runStore = store();
+    // The brief is a URL whose page takes longer than the whole idle interval to arrive.
+    const slowPage: typeof globalThis.fetch = () =>
+      new Promise((resolve) => setTimeout(() => resolve(new Response("<article>a brief that took a while</article>")), 120));
+    const server = await serve({ port: 0, store: runStore, client: new ReplayModelClient(readRecordedCompletions(INTAKE)), idleMs: 30, fetch: slowPage });
+    servers.push(server);
+
+    const response = await fetch(apiUrl(server, "/api/runs"), { method: "POST", body: JSON.stringify({ brief: "https://example.com/brief", mode: "research", audience: "human" }) });
+    expect(response.status).toBe(201);
+    expect((await fetch(server.url)).status).toBe(200);
+    await server.close();
+    runStore.close();
+  });
+
   it("supersedes a run waiting for confirmation when a new run starts", async () => {
     const runStore = store();
     const client = new ReplayModelClient([

@@ -1,8 +1,11 @@
 /* global document, location, history, fetch, navigator, URLSearchParams, FormData, EventSource */
-const { initSettings } = await import("/settings.js");
-const { renderDecisionCard } = await import("/cards.js");
-const { addPlanQuestion, refreshPlanCap, renderPlan } = await import("/plan.js");
-const { renderActivity, renderProgress } = await import("/running.js");
+// Static imports, not top-level `await import()`: the browser then runs this module, and binds every form handler
+// below, before the page's load event. With awaited imports the page looked ready first, and a quick Continue fell
+// through to the form's native submit, which reloaded the page instead of starting intake.
+import { initSettings } from "/settings.js";
+import { renderDecisionCard } from "/cards.js";
+import { addPlanQuestion, refreshPlanCap, renderPlan } from "/plan.js";
+import { renderActivity, renderProgress } from "/running.js";
 const screens = [...document.querySelectorAll("main > section")];
 const error = document.querySelector("#error");
 let run;
