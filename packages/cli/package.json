@@ -12,6 +12,6 @@
     "@theoria/gui": "workspace:*",
     "@theoria/providers": "workspace:*",
     "playwright": "^1.63.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   }
 }
