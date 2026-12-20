@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { RunStore } from "@theoria/core";
@@ -65,6 +66,20 @@ describe("serve lifecycle", () => {
     expect(response.status).toBe(201);
     expect((await fetch(server.url)).status).toBe(200);
     await server.close();
+    runStore.close();
+  });
+
+  it("closes while a browser holds a spare connection that never sent a request", async () => {
+    const runStore = store();
+    const server = await serve({ port: 0, store: runStore, client: new ReplayModelClient([]) });
+    const spare = net.connect(Number(new URL(server.url).port), "127.0.0.1");
+    await new Promise((resolve) => spare.once("connect", resolve));
+    // Answered after the spare connection was accepted, so the server knows about both.
+    expect((await fetch(server.url)).status).toBe(200);
+
+    const dropped = new Promise((resolve) => spare.once("close", resolve));
+    await server.close();
+    await dropped;
     runStore.close();
   });
 
