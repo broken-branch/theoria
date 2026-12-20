@@ -10,8 +10,8 @@
     "@theoria/core": "workspace:*",
     "@theoria/engine": "workspace:*",
     "@theoria/providers": "workspace:*",
-    "marked": "^18.0.13",
-    "playwright": "^1.63.0",
+    "marked": "^18.4.2",
+    "playwright": "^1.66.0",
     "zod": "^4.6.7"
   }
 }
