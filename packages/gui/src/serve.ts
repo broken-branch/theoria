@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createServer, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
+import type { AddressInfo, Socket } from "node:net";
 import { AudienceSchema, ClaimNotesSchema, CriterionSchema, ModeSchema, StakesSchema, TierSchema, type Intake, type RunStore, InvalidSettingsFileError } from "@theoria/core";
 import { PageFetchError, resolveBrief, resumeRun, runBrief, TIERS, type DecisionCard, type RunDeps, type RunProgress } from "@theoria/engine";
 import type { ModelClient } from "@theoria/providers";
@@ -199,7 +199,10 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
     });
   };
 
+  // Browsers open spare connections they may never use. Node 24's server.close() waits for those forever, so close() drops them.
+  const silentSockets = new Set<Socket>();
   const server = createServer(async (request, response) => {
+    silentSockets.delete(request.socket);
     requestsInFlight++;
     response.once("close", () => {
       requestsInFlight--;
@@ -463,6 +466,11 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
     }
   });
 
+  server.on("connection", (socket) => {
+    silentSockets.add(socket);
+    socket.once("close", () => silentSockets.delete(socket));
+  });
+
   function refreshIdle(): void {
     if (idleTimer) clearTimeout(idleTimer);
     if (closing || streams.size > 0 || activeExecution || requestsInFlight > 0) return;
@@ -487,7 +495,9 @@ export async function serve(options: ServeOptions): Promise<GuiServer> {
       stream.response.end();
     }
     streams.clear();
-    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    const stopped = new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+    for (const socket of silentSockets) socket.destroy();
+    await stopped;
     resolveClosed();
   }
 
